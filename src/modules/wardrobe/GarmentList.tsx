@@ -3,7 +3,7 @@ import { listGarments } from '../../db/garments'
 import { CATEGORIES, COLORS, labelOf, MAX_COLORS, OCCASIONS, type Category, type ColorId, type Occasion } from '../../domain/garment'
 import { href } from '../../routes'
 import { dismissUpload } from '../../pipeline/uploadQueue'
-import { useLiveQuery, useUploads } from '../../ui/hooks'
+import { useLiveQuery, useObjectUrl, useUploads } from '../../ui/hooks'
 import { toggleMulti, toggleSingle } from '../../ui/tags'
 import { TagGroup } from '../../ui/TagGroup'
 import { AddFlow } from './AddFlow'
@@ -15,6 +15,17 @@ function PlusIcon() {
     <svg viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1">
       <path d="M14 2v24M2 14h24" />
     </svg>
+  )
+}
+
+/** Hueco de una foto en proceso: la foto subida, sombreada en gris, con la etiqueta "Procesando" parpadeando. */
+function ProcessingCell({ file, progress }: { file: Blob; progress: string }) {
+  const url = useObjectUrl(file)
+  return (
+    <div className="cell cell--processing" role="status" aria-label={`Procesando: ${progress}`}>
+      {url && <img src={url} alt="" decoding="async" />}
+      <span className="cell__tag label">Procesando</span>
+    </div>
   )
 }
 
@@ -68,7 +79,7 @@ export function GarmentList() {
             onToggle={(id) => setFilters({ ...filters, occasions: toggleMulti<Occasion>(filters.occasions, id as Occasion) })}
           />
           <TagGroup
-            legend={`Color (máx. ${MAX_COLORS})`}
+            legend={filters.colors.length >= MAX_COLORS ? `Color (máx. ${MAX_COLORS})` : 'Color'}
             color
             options={COLORS}
             selected={filters.colors}
@@ -95,9 +106,7 @@ export function GarmentList() {
               {/* Las más nuevas primero: el hueco de lo que se está procesando ocupa el sitio que tendrá la prenda */}
               {processing.map((j) => (
                 <li key={j.id}>
-                  <div className="cell cell--processing" role="status" aria-label={`Procesando: ${j.progress}`}>
-                    <span className="cell__tag label">Procesando</span>
-                  </div>
+                  <ProcessingCell file={j.file} progress={j.progress} />
                 </li>
               ))}
               {items.map((g) => (

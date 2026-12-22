@@ -8,8 +8,8 @@ import { processUpload, type ProcessedUpload, type ProgressFn } from './processU
  * Las fotos se procesan de una en una (el modelo de fondo es pesado para el móvil).
  */
 export type UploadJob =
-  | { id: string; status: 'processing'; progress: string }
-  | { id: string; status: 'ready'; processed: ProcessedUpload; colors: ColorId[] }
+  | { id: string; status: 'processing'; progress: string; file: Blob }
+  | { id: string; status: 'ready'; processed: ProcessedUpload; colors: ColorId[]; smooth: boolean }
   | { id: string; status: 'error'; message: string }
 
 export interface QueueDeps {
@@ -42,25 +42,28 @@ export function getUploads(): readonly UploadJob[] {
   return jobs
 }
 
-async function run(id: string, file: Blob, deps: QueueDeps) {
+async function run(id: string, file: Blob, smooth: boolean, deps: QueueDeps) {
   try {
-    const processed = await deps.process(file, (progress) => update(id, { id, status: 'processing', progress }))
+    const processed = await deps.process(file, (progress) => update(id, { id, status: 'processing', progress, file }))
     let colors: ColorId[] = []
     if (processed.base && processed.mask) {
-      update(id, { id, status: 'processing', progress: 'Detectando colores' })
+      update(id, { id, status: 'processing', progress: 'Detectando colores', file })
       colors = await deps.detectColors(processed.base, processed.mask).catch(() => [])
     }
-    update(id, { id, status: 'ready', processed, colors })
+    update(id, { id, status: 'ready', processed, colors, smooth })
   } catch (err) {
     update(id, { id, status: 'error', message: err instanceof Error ? err.message : String(err) })
   }
 }
 
-/** Añade la foto a la cola y vuelve enseguida; el trabajo sigue en segundo plano. Devuelve el id del trabajo. */
-export function enqueueUpload(file: Blob, deps: QueueDeps = defaultDeps): string {
+/**
+ * Añade la foto a la cola y vuelve enseguida; el trabajo sigue en segundo plano. Devuelve el id del trabajo.
+ * `smooth` (alisar con el modelo generativo) se decide antes de empezar, al elegir la foto.
+ */
+export function enqueueUpload(file: Blob, options: { smooth: boolean }, deps: QueueDeps = defaultDeps): string {
   const id = crypto.randomUUID()
-  set([...jobs, { id, status: 'processing', progress: 'En cola' }])
-  running = running.then(() => run(id, file, deps))
+  set([...jobs, { id, status: 'processing', progress: 'En cola', file }])
+  running = running.then(() => run(id, file, options.smooth, deps))
   return id
 }
 

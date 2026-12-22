@@ -3,23 +3,16 @@ import { addGarment } from '../../db/garments'
 import { requestPersistentStorage } from '../../db/storage'
 import { dismissUpload, type UploadJob } from '../../pipeline/uploadQueue'
 import { useObjectUrl } from '../../ui/hooks'
-import { TagGroup } from '../../ui/TagGroup'
 import { draftProblem, draftToInput, EMPTY_DRAFT, type Draft } from './draft'
 import { TagEditor } from './TagEditor'
 
-const FINISH = [
-  { id: 'plain', label: 'Solo quitar fondo' },
-  { id: 'smooth', label: 'Alisar y quitar fondo' },
-] as const
-
 /**
- * Revisión de una foto ya procesada: etiquetas, si se alisa o no, y subir.
+ * Revisión de una foto ya procesada: etiquetas y subir. Si se alisa o no ya se decidió al elegir la foto.
  * Se abre sola cuando termina el procesado (ver UploadHost).
  */
 export function UploadReview({ job }: { job: Extract<UploadJob, { status: 'ready' }> }) {
-  const { processed, colors } = job
+  const { processed, colors, smooth } = job
   const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, colors })
-  const [smooth, setSmooth] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const preview = useObjectUrl(processed.base ?? processed.original)
@@ -51,7 +44,6 @@ export function UploadReview({ job }: { job: Extract<UploadJob, { status: 'ready
         </div>
         <div className="review__photo">{preview && <img src={preview} alt="Vista previa de la prenda" />}</div>
         {processed.warning && <p className="notice">No se ha podido quitar el fondo. La prenda se subirá tal cual.</p>}
-        <TagGroup legend="Acabado" wrap options={FINISH} selected={[smooth ? 'smooth' : 'plain']} onToggle={(id) => setSmooth(id === 'smooth')} />
         <TagEditor value={draft} onChange={setDraft} />
         {error && (
           <p role="alert" className="notice">

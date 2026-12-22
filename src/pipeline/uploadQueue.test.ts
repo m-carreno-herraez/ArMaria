@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+﻿import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProcessedUpload } from './processUpload'
 import { dismissUpload, enqueueUpload, getUploads, resetUploads, subscribeUploads, type QueueDeps } from './uploadQueue'
 
@@ -18,14 +18,23 @@ describe('uploadQueue', () => {
   it('vuelve enseguida con el trabajo "procesando" y pasa a "lista" con los colores', async () => {
     const gate = deferred<ProcessedUpload>()
     const deps: QueueDeps = { process: vi.fn(() => gate.promise), detectColors: vi.fn(async () => ['red' as const]) }
-    const id = enqueueUpload(file, deps)
-    expect(getUploads()).toEqual([{ id, status: 'processing', progress: 'En cola' }])
+    const id = enqueueUpload(file, { smooth: false }, deps)
+    expect(getUploads()).toEqual([{ id, status: 'processing', progress: 'En cola', file }])
 
     const p = processed()
     gate.resolve(p)
     await settle()
-    expect(getUploads()).toEqual([{ id, status: 'ready', processed: p, colors: ['red'] }])
+    expect(getUploads()).toEqual([{ id, status: 'ready', processed: p, colors: ['red'], smooth: false }])
     expect(deps.detectColors).toHaveBeenCalledWith(p.base, p.mask)
+  })
+
+  it('lleva hasta la revisión si hay que alisar o no', async () => {
+    const deps: QueueDeps = { process: vi.fn(async () => processed()), detectColors: vi.fn(async () => []) }
+    enqueueUpload(file, { smooth: true }, deps)
+    enqueueUpload(file, { smooth: false }, deps)
+    await settle()
+    await settle()
+    expect(getUploads().map((j) => j.status === 'ready' && j.smooth)).toEqual([true, false])
   })
 
   it('guarda el progreso que informa el procesado', async () => {
@@ -34,9 +43,9 @@ describe('uploadQueue', () => {
       process: vi.fn((_f, onProgress) => (onProgress('Quitando el fondo'), gate.promise)),
       detectColors: vi.fn(async () => []),
     }
-    const id = enqueueUpload(file, deps)
+    const id = enqueueUpload(file, { smooth: false }, deps)
     await settle()
-    expect(getUploads()[0]).toEqual({ id, status: 'processing', progress: 'Quitando el fondo' })
+    expect(getUploads()[0]).toEqual({ id, status: 'processing', progress: 'Quitando el fondo', file })
     gate.resolve(processed())
     await settle()
   })
@@ -54,8 +63,8 @@ describe('uploadQueue', () => {
       }),
       detectColors: vi.fn(async () => []),
     }
-    enqueueUpload(new Blob(['a']), deps)
-    enqueueUpload(new Blob(['b']), deps)
+    enqueueUpload(new Blob(['a']), { smooth: false }, deps)
+    enqueueUpload(new Blob(['b']), { smooth: false }, deps)
     await settle()
     expect(order).toEqual(['start a'])
     first.resolve(processed())
@@ -70,8 +79,8 @@ describe('uploadQueue', () => {
       process: vi.fn().mockRejectedValueOnce(new Error('El archivo no es una imagen')).mockResolvedValueOnce(processed()),
       detectColors: vi.fn(async () => []),
     }
-    const bad = enqueueUpload(file, deps)
-    const good = enqueueUpload(file, deps)
+    const bad = enqueueUpload(file, { smooth: false }, deps)
+    const good = enqueueUpload(file, { smooth: false }, deps)
     await settle()
     await settle()
     expect(getUploads().find((j) => j.id === bad)).toMatchObject({ status: 'error', message: 'El archivo no es una imagen' })
@@ -80,14 +89,14 @@ describe('uploadQueue', () => {
 
   it('si falla la detección de colores, la foto queda lista sin colores', async () => {
     const deps: QueueDeps = { process: vi.fn(async () => processed()), detectColors: vi.fn(async () => Promise.reject(new Error('x'))) }
-    enqueueUpload(file, deps)
+    enqueueUpload(file, { smooth: false }, deps)
     await settle()
     expect(getUploads()[0]).toMatchObject({ status: 'ready', colors: [] })
   })
 
   it('sin fondo quitado no detecta colores', async () => {
     const deps: QueueDeps = { process: vi.fn(async () => ({ original: new Blob(['o']), warning: 'sin modelo' })), detectColors: vi.fn() }
-    enqueueUpload(file, deps)
+    enqueueUpload(file, { smooth: false }, deps)
     await settle()
     expect(deps.detectColors).not.toHaveBeenCalled()
     expect(getUploads()[0]).toMatchObject({ status: 'ready', colors: [] })
@@ -97,14 +106,14 @@ describe('uploadQueue', () => {
     const deps: QueueDeps = { process: vi.fn(async () => processed()), detectColors: vi.fn(async () => []) }
     const listener = vi.fn()
     const off = subscribeUploads(listener)
-    const id = enqueueUpload(file, deps)
+    const id = enqueueUpload(file, { smooth: false }, deps)
     await settle()
     expect(listener).toHaveBeenCalled()
     dismissUpload(id)
     expect(getUploads()).toEqual([])
     off()
     listener.mockClear()
-    enqueueUpload(file, deps)
+    enqueueUpload(file, { smooth: false }, deps)
     expect(listener).not.toHaveBeenCalled()
   })
 })

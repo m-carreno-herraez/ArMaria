@@ -90,11 +90,15 @@ const dbHelper = () => {
   }
 }
 
-/** Sube una prenda por la galería y espera a que la revisión se abra sola. `whileProcessing` corre mientras se procesa. */
-async function pickFromGallery(page, jpeg, whileProcessing) {
+/** Sube una prenda por la galería, responde si se alisa y espera a que la revisión se abra sola. `whileProcessing` corre mientras se procesa. */
+async function pickFromGallery(page, jpeg, whileProcessing, smooth = false) {
   await page.getByRole('button', { name: 'Añadir prenda' }).click()
   await page.getByRole('dialog', { name: 'Añadir prenda' }).waitFor()
   await page.locator('input[type=file]:not([capture])').setInputFiles({ name: 'prenda.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg) })
+  // al elegir la foto, ANTES de procesar nada, pregunta si se alisa
+  await page.getByText('¿Alisar la prenda?').waitFor()
+  if (whileProcessing) check((await page.getByRole('status', { name: /^Procesando/ }).count()) === 0, 'al preguntar si alisar todavía no se ha empezado a procesar')
+  await page.getByRole('button', { name: smooth ? 'Alisar y quitar fondo' : 'Solo quitar fondo', exact: true }).click()
   if (whileProcessing) await whileProcessing()
   await page.getByRole('dialog', { name: 'Nueva prenda' }).waitFor({ timeout: 180000 })
 }
@@ -174,7 +178,9 @@ try {
     const cell = page.getByRole('status', { name: /^Procesando/ })
     await cell.waitFor()
     check((await cell.textContent()).trim() === 'Procesando', 'mientras se procesa, un hueco en la rejilla con la etiqueta "Procesando"')
-    check(await page.getByRole('dialog', { name: 'Añadir prenda' }).count() === 0, 'la hoja de añadir se cierra al elegir la foto')
+    check(await page.getByRole('dialog', { name: 'Añadir prenda' }).count() === 0, 'la hoja de añadir se cierra al responder')
+    check((await cell.locator('img').count()) === 1 && (await cell.locator('img').evaluate((i) => i.complete && i.naturalWidth > 0)), 'el hueco muestra la foto subida')
+    check(await cell.evaluate((el) => getComputedStyle(el, '::after').backgroundColor !== 'rgba(0, 0, 0, 0)'), 'la foto lleva un velo gris encima')
     const opacities = new Set()
     for (let i = 0; i < 8; i++) {
       opacities.add(await cell.locator('.cell__tag').evaluate((el) => getComputedStyle(el).opacity))
@@ -189,7 +195,7 @@ try {
     await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Outfits guardados' }).click()
     await page.getByRole('heading', { level: 1, name: 'Outfits guardados' }).waitFor()
     check(true, 'durante el procesado se puede cambiar de módulo')
-  })
+  }, true)
   console.log(`  · foto → revisión (quitar fondo + colores): ${((Date.now() - t0) / 1000).toFixed(1)} s (primera vez, carga el modelo)`)
   check(page.url().endsWith('#/guardados'), 'la revisión se abre sola aunque estés en otro módulo')
   await shot(page, '06-revision', { fullPage: false })
@@ -199,9 +205,7 @@ try {
   for (const n of ['Negro', 'Blanco', 'Gris', 'Beige', 'Marrón', 'Rojo', 'Naranja', 'Amarillo', 'Verde', 'Azul', 'Marino', 'Morado', 'Rosa']) if (await pressed(page, n)) colorsOn.push(n)
   check(colorsOn.join() === 'Rojo', `solo un color preseleccionado, no tres (${colorsOn.join()})`)
   check((await page.getByText('Colores detectados').count()) === 0, 'sin frase de "colores detectados"')
-  check(await pressed(page, 'Solo quitar fondo'), 'por defecto solo quita el fondo, sin alisar')
-  await page.getByRole('button', { name: 'Alisar y quitar fondo', exact: true }).click()
-  check((await pressed(page, 'Alisar y quitar fondo')) && !(await pressed(page, 'Solo quitar fondo')), 'se puede elegir alisar (una u otra opción)')
+  check((await page.getByText('Acabado').count()) === 0, 'la revisión ya no pregunta por alisar (se decide al elegir la foto)')
   const upload = page.getByRole('button', { name: 'Subir prenda' })
   check(await upload.isDisabled(), 'no se puede subir sin elegir el tipo de prenda')
   check(await page.getByText('Elige el tipo de prenda').isVisible(), 'dice qué falta')
@@ -217,12 +221,16 @@ try {
   check((await pressed(page, 'Casual')) && (await pressed(page, 'Business')), 'categoría: se pueden elegir varias')
   await page.getByRole('button', { name: 'Business', exact: true }).click()
   // color: máximo 3
+  const reviewDialog = page.getByRole('dialog', { name: 'Nueva prenda' })
+  check((await reviewDialog.getByText('máx. 3').count()) === 0, 'el "máx. 3" no aparece con menos de 3 colores')
   await page.getByRole('button', { name: 'Negro', exact: true }).click()
   await page.getByRole('button', { name: 'Blanco', exact: true }).click()
   check(await page.getByRole('button', { name: 'Azul', exact: true }).isDisabled(), 'color: con tres elegidos, el resto se desactiva')
+  check((await reviewDialog.getByText('máx. 3').count()) === 1, 'el "máx. 3" aparece al elegir 3 colores')
   await page.getByRole('button', { name: 'Negro', exact: true }).click()
   await page.getByRole('button', { name: 'Blanco', exact: true }).click()
   check(!(await page.getByRole('button', { name: 'Azul', exact: true }).isDisabled()), 'color: al quitar uno se puede volver a elegir')
+  check((await reviewDialog.getByText('máx. 3').count()) === 0, 'el "máx. 3" desaparece al quitar uno')
   await page.getByRole('button', { name: 'Invierno', exact: true }).click()
   await shot(page, '07-revision-etiquetas')
 

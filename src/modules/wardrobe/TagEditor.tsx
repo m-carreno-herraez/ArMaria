@@ -27,7 +27,7 @@ export function TagEditor({ value, onChange }: Props) {
         onToggle={(id) => onChange({ ...value, occasions: toggleMulti<Occasion>(value.occasions, id as Occasion) })}
       />
       <TagGroup
-        legend={`Color (máx. ${MAX_COLORS})`}
+        legend={value.colors.length >= MAX_COLORS ? `Color (máx. ${MAX_COLORS})` : 'Color'}
         wrap
         color
         options={COLORS}

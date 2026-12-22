@@ -123,12 +123,25 @@
 
 /* Hueco de una foto que se está procesando: sombreado, con una etiqueta que parpadea suave */
 .cell--processing {
+  position: relative;
   display: grid;
   place-items: center;
-  background: #d4d4d4;
+}
+.cell--processing img {
+  position: absolute;
+  inset: 0;
+}
+.cell--processing::after {
+  /* velo gris sobre la foto subida */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(110, 110, 110, 0.62);
   animation: shade 1.8s ease-in-out infinite alternate;
 }
 .cell__tag {
+  position: relative;
+  z-index: 1;
   padding: 6px 8px;
   border: 1px solid var(--ink);
   background: var(--paper);
@@ -144,10 +157,10 @@
 }
 @keyframes shade {
   from {
-    background: #d4d4d4;
+    opacity: 1;
   }
   to {
-    background: #e4e4e4;
+    opacity: 0.8;
   }
 }
 
@@ -170,6 +183,9 @@
   padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--ink);
   background: var(--paper);
+}
+.sheet__question {
+  padding-bottom: var(--s1);
 }
 .layer {
   position: fixed;
