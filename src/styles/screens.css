@@ -226,35 +226,6 @@
 .review > .btn--block {
   width: auto; /* con margen lateral, 100% desbordaría */
 }
-.processing {
-  display: grid;
-  place-content: center;
-  gap: var(--s4);
-  min-height: 70dvh;
-  padding: var(--s5);
-  text-align: center;
-}
-.processing__bar {
-  height: 1px;
-  background: var(--hair);
-  overflow: hidden;
-}
-.processing__bar::after {
-  content: '';
-  display: block;
-  width: 30%;
-  height: 1px;
-  background: var(--ink);
-  animation: slide 1.1s ease-in-out infinite alternate;
-}
-@keyframes slide {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(233%);
-  }
-}
 
 /* ---------- Ficha de prenda ---------- */
 .detail__photo {

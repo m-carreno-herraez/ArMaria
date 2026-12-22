@@ -1,6 +1,7 @@
 import { href, NAV_ROUTES } from './routes'
 import { useRoute } from './useRoute'
 import { WardrobePage } from './modules/wardrobe/WardrobePage'
+import { UploadHost } from './modules/wardrobe/UploadHost'
 import { OutfitBuilderPage } from './modules/builder/OutfitBuilderPage'
 import { SavedOutfitsPage } from './modules/saved/SavedOutfitsPage'
 import { SettingsPage } from './modules/settings/SettingsPage'
@@ -34,6 +35,7 @@ export function App() {
           ))}
         </ul>
       </nav>
+      <UploadHost />
     </>
   )
 }

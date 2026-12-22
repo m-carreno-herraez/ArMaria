@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { listGarments } from '../../db/garments'
 import { CATEGORIES, COLORS, labelOf, MAX_COLORS, OCCASIONS, type Category, type ColorId, type Occasion } from '../../domain/garment'
 import { href } from '../../routes'
-import { useLiveQuery } from '../../ui/hooks'
+import { dismissUpload } from '../../pipeline/uploadQueue'
+import { useLiveQuery, useUploads } from '../../ui/hooks'
 import { toggleMulti, toggleSingle } from '../../ui/tags'
 import { TagGroup } from '../../ui/TagGroup'
 import { AddFlow } from './AddFlow'
@@ -22,6 +23,9 @@ export function GarmentList() {
   const [open, setOpen] = useState(false)
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const state = useLiveQuery(listGarments, [])
+  const uploads = useUploads()
+  const processing = uploads.filter((j) => j.status === 'processing')
+  const failed = uploads.filter((j) => j.status === 'error')
   const active = countActive(filters)
 
   return (
@@ -29,6 +33,15 @@ export function GarmentList() {
       <button type="button" className="add-button" onClick={() => setAdding(true)} aria-label="Añadir prenda">
         <PlusIcon />
       </button>
+
+      {failed.map((j) => (
+        <div key={j.id} role="alert" className="notice notice--row">
+          <span>{j.message}</span>
+          <button type="button" className="label" onClick={() => dismissUpload(j.id)}>
+            Cerrar
+          </button>
+        </div>
+      ))}
 
       <div className="filter-bar">
         <button type="button" className="label" aria-expanded={open} aria-controls="filter-panel" onClick={() => setOpen(!open)}>
@@ -74,11 +87,19 @@ export function GarmentList() {
       {state.status === 'ok' &&
         (() => {
           const items = applyFilters(state.value, filters)
-          if (items.length === 0) {
+          if (items.length === 0 && processing.length === 0) {
             return <p className="empty">{state.value.length === 0 ? 'Aún no hay prendas. Pulsa + para añadir la primera.' : 'Ninguna prenda coincide con los filtros.'}</p>
           }
           return (
             <ul className="grid" aria-label="Prendas">
+              {/* Las más nuevas primero: el hueco de lo que se está procesando ocupa el sitio que tendrá la prenda */}
+              {processing.map((j) => (
+                <li key={j.id}>
+                  <div className="cell cell--processing" role="status" aria-label={`Procesando: ${j.progress}`}>
+                    <span className="cell__tag label">Procesando</span>
+                  </div>
+                </li>
+              ))}
               {items.map((g) => (
                 <li key={g.id}>
                   <a className="cell" href={href('armario', g.id)} aria-label={labelOf(CATEGORIES, g.category)}>

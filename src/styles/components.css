@@ -121,6 +121,36 @@
   object-fit: cover;
 }
 
+/* Hueco de una foto que se está procesando: sombreado, con una etiqueta que parpadea suave */
+.cell--processing {
+  display: grid;
+  place-items: center;
+  background: #d4d4d4;
+  animation: shade 1.8s ease-in-out infinite alternate;
+}
+.cell__tag {
+  padding: 6px 8px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  animation: blink 1.4s ease-in-out infinite alternate;
+}
+@keyframes blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+@keyframes shade {
+  from {
+    background: #d4d4d4;
+  }
+  to {
+    background: #e4e4e4;
+  }
+}
+
 /* ---------- Capas: hoja inferior y pantalla completa ---------- */
 .scrim {
   position: fixed;
@@ -153,6 +183,20 @@
 .notice {
   padding: var(--s3) var(--s4);
   border: 1px solid var(--ink);
+}
+.notice--row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin: 0 var(--s4) var(--s4);
+}
+.notice--row button {
+  flex: none;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 .stack {
   display: grid;

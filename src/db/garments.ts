@@ -1,13 +1,16 @@
-import { createGarment, type Garment, type GarmentInput, type ImageKind } from '../domain/garment'
+import { createGarment, type EnhanceStatus, type Garment, type GarmentInput, type ImageKind } from '../domain/garment'
 import { notifyDataChanged } from './events'
 import { getDB } from './schema'
 
 export type GarmentImages = Partial<Record<ImageKind, Blob>>
 
-/** Crea la prenda y guarda sus imágenes en una única transacción. */
-export async function addGarment(input: GarmentInput, images: GarmentImages): Promise<Garment> {
+/**
+ * Crea la prenda y guarda sus imágenes en una única transacción.
+ * `enhance` es 'pending' (alisar más adelante) por defecto, o 'skipped' si el usuario no quiere alisarla.
+ */
+export async function addGarment(input: GarmentInput, images: GarmentImages, enhance: Extract<EnhanceStatus, 'pending' | 'skipped'> = 'pending'): Promise<Garment> {
   if (!images.original) throw new Error('Falta la imagen original')
-  const garment = createGarment(input)
+  const garment = { ...createGarment(input), enhance }
   for (const kind of Object.keys(images) as ImageKind[]) garment.images[kind] = true
 
   const db = await getDB()

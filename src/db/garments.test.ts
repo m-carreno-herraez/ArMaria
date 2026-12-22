@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest'
+import { displayImageKind } from '../domain/garment'
 import { freshDB, pngBlob } from '../test/db'
 import { addGarment, deleteGarment, getGarment, getImage, listGarments, putImage, updateGarment } from './garments'
 import { getDB } from './schema'
@@ -28,6 +29,12 @@ describe('garments repo', () => {
     expect(await (await getImage(g.id, 'original'))!.text()).toBe('fake-png:o')
     expect((await getImage(g.id, 'base'))!.type).toBe('image/png')
     expect(await getImage(g.id, 'enhanced')).toBeUndefined()
+  })
+
+  it('si no se quiere alisar, guarda el estado skipped y se muestra la base', async () => {
+    const g = await addGarment({ ...input, occasions: [], seasons: [], colors: ['red'] }, { original: pngBlob('o'), base: pngBlob('b') }, 'skipped')
+    expect((await getGarment(g.id))!.enhance).toBe('skipped')
+    expect(displayImageKind(g)).toBe('base')
   })
 
   it('exige imagen original y datos válidos', async () => {

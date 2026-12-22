@@ -105,7 +105,7 @@ export async function readBackupManifest(file: Blob): Promise<{ manifest: Backup
   return { manifest, payloadStart }
 }
 
-const ENHANCE: EnhanceStatus[] = ['pending', 'done', 'failed', 'rejected']
+const ENHANCE: EnhanceStatus[] = ['pending', 'skipped', 'done', 'failed', 'rejected']
 const KINDS: ImageKind[] = ['original', 'base', 'mask', 'enhanced']
 
 function validateManifest(m: BackupManifest, payloadSize: number): void {

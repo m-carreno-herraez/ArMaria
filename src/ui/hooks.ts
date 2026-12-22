@@ -1,5 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { onDataChanged } from '../db/events'
+import { getUploads, subscribeUploads, type UploadJob } from '../pipeline/uploadQueue'
+
+/** Fotos que se están procesando, listas para revisar o con error. */
+export function useUploads(): readonly UploadJob[] {
+  return useSyncExternalStore(subscribeUploads, getUploads)
+}
 
 /** URL temporal para mostrar un Blob en <img>; se libera al desmontar o cambiar. */
 export function useObjectUrl(blob: Blob | undefined | null): string | undefined {

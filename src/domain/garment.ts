@@ -30,8 +30,12 @@ export type Season = (typeof SEASONS)[number]['id']
 export type { ColorId }
 export { COLORS, MAX_COLORS }
 
-/** Estado del paso generativo (Hugging Face). */
-export type EnhanceStatus = 'pending' | 'done' | 'failed' | 'rejected'
+/**
+ * Estado del paso generativo (Hugging Face, "alisar"):
+ * - pending: se pidió alisar y aún no se ha hecho
+ * - skipped: el usuario eligió no alisar (basta con quitar el fondo)
+ */
+export type EnhanceStatus = 'pending' | 'skipped' | 'done' | 'failed' | 'rejected'
 
 /**
  * Variantes de imagen de una prenda (cada una es un Blob en el store `images`):

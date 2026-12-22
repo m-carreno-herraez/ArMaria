@@ -90,11 +90,12 @@ const dbHelper = () => {
   }
 }
 
-/** Sube una prenda por la galería y espera a la pantalla de revisión. */
-async function pickFromGallery(page, jpeg) {
+/** Sube una prenda por la galería y espera a que la revisión se abra sola. `whileProcessing` corre mientras se procesa. */
+async function pickFromGallery(page, jpeg, whileProcessing) {
   await page.getByRole('button', { name: 'Añadir prenda' }).click()
   await page.getByRole('dialog', { name: 'Añadir prenda' }).waitFor()
   await page.locator('input[type=file]:not([capture])').setInputFiles({ name: 'prenda.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg) })
+  if (whileProcessing) await whileProcessing()
   await page.getByRole('dialog', { name: 'Nueva prenda' }).waitFor({ timeout: 180000 })
 }
 
@@ -163,19 +164,44 @@ try {
   await shot(page, '05-elegir-origen')
   check((await sheet.getByText('Hacer foto').count()) === 1 && (await sheet.getByText('Elegir de la galería').count()) === 1, 'ofrece hacer foto o elegir de la galería')
   check((await page.locator('input[type=file][capture=environment]').count()) === 1, 'la opción de hacer foto abre la cámara trasera')
-  await sheet.getByRole('button', { name: 'Cancelar' }).click()
+  check((await sheet.getByRole('button', { name: 'Cancelar' }).count()) === 0, 'la hoja de añadir no tiene botón Cancelar')
+  await page.mouse.click(195, 150) // fuera de la hoja
   await sheet.waitFor({ state: 'detached' })
+  check(true, 'tocar fuera de la hoja la cierra')
 
   const t0 = Date.now()
-  await pickFromGallery(page, jpeg)
+  await pickFromGallery(page, jpeg, async () => {
+    const cell = page.getByRole('status', { name: /^Procesando/ })
+    await cell.waitFor()
+    check((await cell.textContent()).trim() === 'Procesando', 'mientras se procesa, un hueco en la rejilla con la etiqueta "Procesando"')
+    check(await page.getByRole('dialog', { name: 'Añadir prenda' }).count() === 0, 'la hoja de añadir se cierra al elegir la foto')
+    const opacities = new Set()
+    for (let i = 0; i < 8; i++) {
+      opacities.add(await cell.locator('.cell__tag').evaluate((el) => getComputedStyle(el).opacity))
+      await page.waitForTimeout(150)
+    }
+    check(opacities.size > 1, 'la etiqueta "Procesando" tiene opacidad intermitente')
+    await shot(page, '05b-procesando')
+    // la app sigue usable mientras tanto: abrir y cerrar los filtros, cambiar de módulo y volver
+    await page.getByRole('button', { name: /^Filtrar/ }).click()
+    check(await page.locator('#filter-panel').isVisible(), 'durante el procesado se puede usar el resto de la app (filtros)')
+    await page.getByRole('button', { name: /^Filtrar/ }).click()
+    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Outfits guardados' }).click()
+    await page.getByRole('heading', { level: 1, name: 'Outfits guardados' }).waitFor()
+    check(true, 'durante el procesado se puede cambiar de módulo')
+  })
   console.log(`  · foto → revisión (quitar fondo + colores): ${((Date.now() - t0) / 1000).toFixed(1)} s (primera vez, carga el modelo)`)
+  check(page.url().endsWith('#/guardados'), 'la revisión se abre sola aunque estés en otro módulo')
   await shot(page, '06-revision', { fullPage: false })
 
   check(await pressed(page, 'Rojo'), 'detecta el color de la prenda (Rojo)')
   const colorsOn = []
   for (const n of ['Negro', 'Blanco', 'Gris', 'Beige', 'Marrón', 'Rojo', 'Naranja', 'Amarillo', 'Verde', 'Azul', 'Marino', 'Morado', 'Rosa']) if (await pressed(page, n)) colorsOn.push(n)
   check(colorsOn.join() === 'Rojo', `solo un color preseleccionado, no tres (${colorsOn.join()})`)
-  check(await page.getByText('Colores detectados').isVisible(), 'avisa de que los colores son detectados y editables')
+  check((await page.getByText('Colores detectados').count()) === 0, 'sin frase de "colores detectados"')
+  check(await pressed(page, 'Solo quitar fondo'), 'por defecto solo quita el fondo, sin alisar')
+  await page.getByRole('button', { name: 'Alisar y quitar fondo', exact: true }).click()
+  check((await pressed(page, 'Alisar y quitar fondo')) && !(await pressed(page, 'Solo quitar fondo')), 'se puede elegir alisar (una u otra opción)')
   const upload = page.getByRole('button', { name: 'Subir prenda' })
   check(await upload.isDisabled(), 'no se puede subir sin elegir el tipo de prenda')
   check(await page.getByText('Elige el tipo de prenda').isVisible(), 'dice qué falta')
@@ -210,6 +236,7 @@ try {
   check(!(await upload.isDisabled()), 'con tipo y color elegidos ya se puede subir')
   await upload.click()
   await page.getByRole('dialog', { name: 'Nueva prenda' }).waitFor({ state: 'detached' })
+  await page.goto(URL + '#/armario') // la revisión se abrió estando en otro módulo; volvemos al armario
   const grid = page.getByRole('list', { name: 'Prendas' })
   await grid.getByRole('listitem').first().waitFor()
   check((await grid.getByRole('listitem').count()) === 1, 'la prenda aparece en la rejilla')
@@ -249,7 +276,7 @@ try {
   }))
   const garmentId = stored.g.id
   check(stored.g.category === 'tshirt' && stored.g.occasions.join() === 'casual' && stored.g.seasons.join() === 'winter' && stored.g.colors.join() === 'red', `etiquetas guardadas ${JSON.stringify([stored.g.category, stored.g.occasions, stored.g.seasons, stored.g.colors])}`)
-  check(stored.g.images.original && stored.g.images.base && stored.g.images.mask && stored.g.enhance === 'pending' && typeof stored.g.createdAt === 'number', 'guarda original, base y máscara, con fecha y estado')
+  check(stored.g.images.original && stored.g.images.base && stored.g.images.mask && stored.g.enhance === 'pending' && typeof stored.g.createdAt === 'number', 'guarda original, base y máscara, con fecha y alisado pendiente (se eligió alisar)')
   check(stored.original.type === 'image/jpeg' && stored.original.w === 2048 && stored.original.h === 1365, `original reducida a 2048 px (${stored.original.w}x${stored.original.h})`)
   check(stored.base.type === 'image/jpeg' && stored.base.w === 1024 && stored.base.h === 1024, 'base cuadrada 1024x1024')
   check(stored.base.corners.every((c) => c.every((v) => Math.abs(v - 217) <= 3)), 'fondo liso gris claro en las esquinas')
@@ -339,6 +366,8 @@ try {
   await page.getByRole('button', { name: 'Subir prenda' }).click()
   await page.getByRole('dialog', { name: 'Nueva prenda' }).waitFor({ state: 'detached' })
   check((await grid.getByRole('listitem').count()) === 2, 'se sube sin conexión')
+  const skipped = await page.evaluate(async () => window.__db(async ({ all }) => (await all('garments')).map((g) => g.enhance)))
+  check(skipped.includes('skipped'), `sin elegir alisar, la prenda queda como "skipped" (${skipped})`)
   await context.setOffline(false)
 
   const unexpected = problems.filter((e) => !e.includes('example.com'))
