@@ -42,7 +42,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html}'],
+        globPatterns: ['**/*.{js,css,html}', 'assets/*.{woff2,png}'], // fuente y nubes (hasheadas) para que la carga funcione sin red
         cleanupOutdatedCaches: true,
         // Modelo y runtime WASM (~60 MB): no se precachean; se guardan al primer uso y funcionan offline después.
         runtimeCaching: [

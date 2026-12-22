@@ -1,19 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { createGarment, displayImageKind, validateGarmentInput } from './garment'
+import { createGarment, displayImageKind, validateGarmentInput, type GarmentInput } from './garment'
 
-const ok = { category: 'top', occasions: ['casual'], seasons: ['summer'], color: '#ff0000' } as const
+const ok: GarmentInput = { category: 'tshirt', occasions: ['casual'], seasons: ['summer'], colors: ['red'] }
 
 describe('garment', () => {
-  it('valida categoría, ocasiones, temporadas y color', () => {
-    expect(validateGarmentInput({ ...ok, occasions: [...ok.occasions], seasons: [...ok.seasons] })).toEqual([])
+  it('valida tipo, categorías, temporadas y colores', () => {
+    expect(validateGarmentInput(ok)).toEqual([])
     // @ts-expect-error valores no válidos a propósito
-    expect(validateGarmentInput({ category: 'x', occasions: ['y'], seasons: ['z'], color: 'red' })).toHaveLength(4)
+    expect(validateGarmentInput({ category: 'x', occasions: ['y'], seasons: ['z'], colors: ['rojo'] })).toHaveLength(4)
   })
 
-  it('crea con estado pending, sin duplicados y color en minúsculas', () => {
-    const g = createGarment({ category: 'top', occasions: ['casual', 'casual'], seasons: [], color: '#FF0000' }, 100, 'id1')
+  it('exige entre 1 y 3 colores distintos', () => {
+    expect(validateGarmentInput({ ...ok, colors: [] })).toEqual(['Elige al menos un color'])
+    expect(validateGarmentInput({ ...ok, colors: ['red', 'blue', 'green', 'black'] })).toEqual(['Máximo 3 colores'])
+    expect(validateGarmentInput({ ...ok, colors: ['red', 'red'] })).toEqual(['Color no válido'])
+    expect(validateGarmentInput({ ...ok, colors: ['red', 'blue', 'green'] })).toEqual([])
+  })
+
+  it('crea con estado pending y sin duplicados', () => {
+    const g = createGarment({ category: 'coat', occasions: ['casual', 'casual'], seasons: [], colors: ['navy'] }, 100, 'id1')
     expect(g).toEqual({
-      id: 'id1', category: 'top', occasions: ['casual'], seasons: [], color: '#ff0000',
+      id: 'id1', category: 'coat', occasions: ['casual'], seasons: [], colors: ['navy'],
       createdAt: 100, updatedAt: 100, enhance: 'pending', images: {},
     })
   })

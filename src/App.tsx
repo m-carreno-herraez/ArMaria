@@ -1,4 +1,4 @@
-import { href, ROUTES } from './routes'
+import { href, NAV_ROUTES } from './routes'
 import { useRoute } from './useRoute'
 import { WardrobePage } from './modules/wardrobe/WardrobePage'
 import { OutfitBuilderPage } from './modules/builder/OutfitBuilderPage'
@@ -9,23 +9,31 @@ export function App() {
   const { id, params } = useRoute()
   return (
     <>
-      <nav aria-label="Principal">
+      <header className="topbar">
+        <a href={href('armario')} className="wordmark" aria-label="ArmarIA, ir al armario">
+          ARMARIA
+        </a>
+        <a href={href('ajustes')} className="label" aria-current={id === 'ajustes' ? 'page' : undefined}>
+          Ajustes
+        </a>
+      </header>
+      <main className="app-main">
+        {id === 'armario' && <WardrobePage params={params} />}
+        {id === 'outfit' && <OutfitBuilderPage />}
+        {id === 'guardados' && <SavedOutfitsPage />}
+        {id === 'ajustes' && <SettingsPage />}
+      </main>
+      <nav className="tabbar" aria-label="Principal">
         <ul>
-          {ROUTES.map((r) => (
+          {NAV_ROUTES.map((r) => (
             <li key={r.id}>
-              <a href={href(r.id)} aria-current={id === r.id ? 'page' : undefined}>
+              <a href={href(r.id)} className="label" aria-current={id === r.id ? 'page' : undefined}>
                 {r.label}
               </a>
             </li>
           ))}
         </ul>
       </nav>
-      <main>
-        {id === 'armario' && <WardrobePage params={params} />}
-        {id === 'outfit' && <OutfitBuilderPage />}
-        {id === 'guardados' && <SavedOutfitsPage />}
-        {id === 'ajustes' && <SettingsPage />}
-      </main>
     </>
   )
 }

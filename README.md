@@ -28,9 +28,17 @@ npm run icons      # regenera los iconos provisionales de public/
 
 La ruta pública se fija con la variable de entorno `BASE_PATH` al compilar. El workflow usa `/<nombre-del-repo>/`. En local, sin la variable, es `/`. Esta variable no es secreta: solo indica dónde se publica la app.
 
+## Interfaz
+
+Blanco y negro, esquinas cuadradas, líneas de 1 px y la fuente Archivo (variable, licencia OFL en `src/assets/fonts/`), alojada en el propio sitio. Estilos en `src/styles/`: `tokens.css` (variables y tipografía), `components.css` y `screens.css`. No se usan estilos en línea porque la CSP (`style-src 'self'`) los bloquearía. La pantalla de carga usa `src/assets/clouds.png`, generada con `npm run clouds`.
+
+**Armario.** Botón superior con borde discontinuo para hacer una foto (cámara trasera) o elegir de la galería. Rejilla de 3 columnas en orden de subida, sin texto. Filtros por tipo (uno), categoría (varias) y color (máx. 3).
+
+**Etiquetas de cada prenda:** tipo (chaqueta, pantalones, zapatos, camiseta, camisa, abrigo), categoría (casual, cena, business), de 1 a 3 colores de una paleta de 13 y temporada. Al subir, los colores se detectan solos a partir de la máscara de la prenda (distancia en Lab a la paleta; solo cuentan los que ocupan al menos el 12 % de la prenda) y se pueden cambiar antes de subir. Si el modelo de fondo falla, la prenda se sube tal cual con su foto original.
+
 ## Datos y copia de seguridad
 
-Todo se guarda en IndexedDB del móvil (base `armaria`): prendas, imágenes como `Blob` (original, base, máscara y mejorada) y outfits. Al guardar la primera prenda se pide almacenamiento persistente para que el navegador no lo borre si falta espacio.
+Todo se guarda en IndexedDB del móvil (base `armaria`, versión 2; las prendas de la versión 1 se convierten solas al abrir, y las copias antiguas al importar): prendas, imágenes como `Blob` (original, base, máscara y mejorada) y outfits. Al guardar la primera prenda se pide almacenamiento persistente para que el navegador no lo borre si falta espacio.
 
 **Ajustes → Copia de seguridad** exporta un archivo `.armaria` con todo el armario. Al importar se puede elegir entre *combinar* (añade y sobrescribe por id) o *reemplazar todo*. El archivo se valida entero antes de escribir nada. Su formato está documentado en [src/db/backup.ts](src/db/backup.ts).
 

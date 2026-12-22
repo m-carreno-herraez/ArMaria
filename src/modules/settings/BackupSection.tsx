@@ -46,15 +46,15 @@ export function BackupSection() {
   }
 
   return (
-    <section>
+    <section className="settings">
       <h2>Copia de seguridad</h2>
       <p>
-        <button onClick={onExport} disabled={busy}>
+        <button type="button" className="btn btn--block label" onClick={onExport} disabled={busy}>
           Exportar copia
         </button>
       </p>
       <fieldset>
-        <legend>Importar copia</legend>
+        <legend className="label">Importar copia</legend>
         <label>
           <input type="radio" name="mode" checked={mode === 'merge'} onChange={() => setMode('merge')} />
           Combinar con lo actual

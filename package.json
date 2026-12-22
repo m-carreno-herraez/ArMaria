@@ -13,7 +13,8 @@
     "e2e": "npm run assets && tsc -b && node e2e/smoke.mjs",
     "assets": "node scripts/prepare-assets.mjs",
     "predev": "npm run assets",
-    "prebuild": "npm run assets"
+    "prebuild": "npm run assets",
+    "clouds": "node scripts/gen-clouds.mjs"
   },
   "dependencies": {
     "idb": "^8.0.4",

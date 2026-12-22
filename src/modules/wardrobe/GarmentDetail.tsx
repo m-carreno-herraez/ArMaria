@@ -1,40 +1,49 @@
 import { useState } from 'react'
 import { deleteGarment, getGarment, getImage, putImage, updateGarment } from '../../db/garments'
-import { CATEGORIES, labelOf, OCCASIONS, SEASONS, validateGarmentInput, type Garment, type GarmentInput, type ImageKind } from '../../domain/garment'
+import { CATEGORIES, COLORS, labelOf, OCCASIONS, SEASONS, type Garment } from '../../domain/garment'
 import { buildBase } from '../../pipeline/processUpload'
 import { href, navigate } from '../../routes'
 import { useLiveQuery } from '../../ui/hooks'
-import { GarmentFields } from './GarmentFields'
+import { draftFromGarment, draftProblem, draftToInput, type Draft } from './draft'
 import { GarmentImage } from './GarmentImage'
-
-const KIND_LABEL: Record<ImageKind, string> = { original: 'Original', base: 'Base', mask: 'Máscara', enhanced: 'Mejorada' }
+import { TagEditor } from './TagEditor'
 
 export function GarmentDetail({ id }: { id: string }) {
   const state = useLiveQuery(() => getGarment(id), [id])
-  if (state.status === 'loading') return <p>Cargando…</p>
-  if (state.status === 'error') return <p role="alert">{state.error.message}</p>
+  if (state.status === 'loading') return <p className="empty">Cargando…</p>
+  if (state.status === 'error')
+    return (
+      <p role="alert" className="empty">
+        {state.error.message}
+      </p>
+    )
   if (!state.value)
     return (
-      <section>
-        <h1>Prenda no encontrada</h1>
-        <a href={href('armario')}>Volver al armario</a>
-      </section>
+      <div className="detail__body">
+        <h1 className="label">Prenda no encontrada</h1>
+        <a className="btn label" href={href('armario')}>
+          Volver al armario
+        </a>
+      </div>
     )
   return <Detail garment={state.value} />
 }
 
 function Detail({ garment }: { garment: Garment }) {
-  const [editing, setEditing] = useState<GarmentInput | null>(null)
+  const [editing, setEditing] = useState<Draft | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<string | null>(null)
+  const typeLabel = labelOf(CATEGORIES, garment.category)
 
   async function save() {
     if (!editing) return
-    const errors = validateGarmentInput(editing)
-    if (errors.length) return setError(errors.join('. '))
-    await updateGarment(garment.id, editing)
-    setEditing(null)
-    setError(null)
+    try {
+      await updateGarment(garment.id, draftToInput(editing))
+      setEditing(null)
+      setError(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
   }
 
   async function removeBackground() {
@@ -59,72 +68,78 @@ function Detail({ garment }: { garment: Garment }) {
     navigate('armario')
   }
 
-  const kinds = (Object.keys(KIND_LABEL) as ImageKind[]).filter((k) => garment.images[k])
-
   return (
-    <section>
-      <h1>{labelOf(CATEGORIES, garment.category)}</h1>
-      <p>
-        <a href={href('armario')}>Volver al armario</a>
-      </p>
-      <GarmentImage garment={garment} alt={labelOf(CATEGORIES, garment.category)} width={300} />
+    <article>
+      <div className="review__bar">
+        <a className="label back" href={href('armario')}>
+          ‹ Armario
+        </a>
+        <h1 className="label">{typeLabel}</h1>
+        <span aria-hidden="true" />
+      </div>
+      <div className="detail__photo">
+        <GarmentImage garment={garment} alt={typeLabel} />
+      </div>
 
-      {editing ? (
-        <>
-          <GarmentFields value={editing} onChange={setEditing} />
-          {error && <p role="alert">{error}</p>}
-          <button onClick={save}>Guardar cambios</button> <button onClick={() => setEditing(null)}>Cancelar</button>
-        </>
-      ) : (
-        <>
-          <dl>
-            <dt>Ocasión</dt>
-            <dd>{garment.occasions.map((o) => labelOf(OCCASIONS, o)).join(', ') || '—'}</dd>
-            <dt>Temporada</dt>
-            <dd>{garment.seasons.map((s) => labelOf(SEASONS, s)).join(', ') || '—'}</dd>
-            <dt>Color</dt>
-            <dd>
-              <data value={garment.color}>{garment.color}</data>
-            </dd>
-            <dt>Fecha</dt>
-            <dd>
-              <time dateTime={new Date(garment.createdAt).toISOString()}>{new Date(garment.createdAt).toLocaleString()}</time>
-            </dd>
-            <dt>Mejora IA</dt>
-            <dd>{garment.enhance}</dd>
-          </dl>
-          <button
-            onClick={() =>
-              setEditing({ category: garment.category, occasions: garment.occasions, seasons: garment.seasons, color: garment.color })
-            }
-          >
-            Editar
-          </button>{' '}
-          <button onClick={remove}>Borrar</button>
-        </>
-      )}
-
-      {!garment.images.base && (
-        <p>
-          <button onClick={removeBackground} disabled={!!progress}>
-            Quitar fondo
-          </button>
-          {progress && <span role="status"> {progress}…</span>}
-          {!editing && error && <span role="alert"> {error}</span>}
-        </p>
-      )}
-
-      {kinds.length > 1 && (
-        <details>
-          <summary>Versiones de la imagen</summary>
-          {kinds.map((k) => (
-            <figure key={k}>
-              <GarmentImage garment={garment} kind={k} alt={KIND_LABEL[k]} width={150} />
-              <figcaption>{KIND_LABEL[k]}</figcaption>
-            </figure>
-          ))}
-        </details>
-      )}
-    </section>
+      <div className="detail__body">
+        {editing ? (
+          <>
+            <TagEditor value={editing} onChange={setEditing} />
+            {draftProblem(editing) && <p className="label">{draftProblem(editing)}</p>}
+            <div className="detail__actions">
+              <button type="button" className="btn label" onClick={() => setEditing(null)}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn--solid label" disabled={!!draftProblem(editing)} onClick={() => void save()}>
+                Guardar
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <ul className="detail__tags" aria-label="Etiquetas">
+              <li className="chip label">{typeLabel}</li>
+              {garment.occasions.map((o) => (
+                <li key={o} className="chip label">
+                  {labelOf(OCCASIONS, o)}
+                </li>
+              ))}
+              {garment.colors.map((c) => (
+                <li key={c} className="chip label">
+                  <span className="swatch" data-color={c} aria-hidden="true" />
+                  {labelOf(COLORS, c)}
+                </li>
+              ))}
+              {garment.seasons.map((s) => (
+                <li key={s} className="chip label">
+                  {labelOf(SEASONS, s)}
+                </li>
+              ))}
+            </ul>
+            <p className="label">
+              Subida el <time dateTime={new Date(garment.createdAt).toISOString()}>{new Date(garment.createdAt).toLocaleDateString('es-ES')}</time>
+            </p>
+            {!garment.images.base && (
+              <button type="button" className="btn btn--block label" onClick={() => void removeBackground()} disabled={!!progress}>
+                {progress ? `${progress}…` : 'Quitar fondo'}
+              </button>
+            )}
+            <div className="detail__actions">
+              <button type="button" className="btn label" onClick={() => setEditing(draftFromGarment(garment))}>
+                Editar
+              </button>
+              <button type="button" className="btn label" onClick={() => void remove()}>
+                Borrar
+              </button>
+            </div>
+          </>
+        )}
+        {error && (
+          <p role="alert" className="notice">
+            {error}
+          </p>
+        )}
+      </div>
+    </article>
   )
 }

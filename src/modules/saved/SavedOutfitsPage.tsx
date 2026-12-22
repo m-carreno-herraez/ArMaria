@@ -1,7 +1,7 @@
 export function SavedOutfitsPage() {
   return (
     <section>
-      <h1>Outfits guardados</h1>
+      <h1 className="page-title">Outfits guardados</h1>
     </section>
   )
 }

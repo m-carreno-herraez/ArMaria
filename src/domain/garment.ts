@@ -1,20 +1,20 @@
+import { COLORS, isColorId, MAX_COLORS, type ColorId } from './colors'
+
+/** Tipo de prenda (solo se elige uno). */
 export const CATEGORIES = [
-  { id: 'top', label: 'Parte de arriba' },
-  { id: 'bottom', label: 'Parte de abajo' },
-  { id: 'dress', label: 'Vestido / mono' },
-  { id: 'outerwear', label: 'Abrigo / chaqueta' },
-  { id: 'shoes', label: 'Calzado' },
-  { id: 'bag', label: 'Bolso' },
-  { id: 'accessory', label: 'Accesorio' },
+  { id: 'jacket', label: 'Chaqueta' },
+  { id: 'trousers', label: 'Pantalones' },
+  { id: 'shoes', label: 'Zapatos' },
+  { id: 'tshirt', label: 'Camiseta' },
+  { id: 'shirt', label: 'Camisa' },
+  { id: 'coat', label: 'Abrigo' },
 ] as const
 
+/** Categoría de uso (se pueden elegir varias). Coinciden con las tres partes de refs/combinaciones-de-ropa.md. */
 export const OCCASIONS = [
   { id: 'casual', label: 'Casual' },
-  { id: 'work', label: 'Trabajo' },
-  { id: 'formal', label: 'Formal' },
-  { id: 'party', label: 'Fiesta' },
-  { id: 'sport', label: 'Deporte' },
-  { id: 'home', label: 'Casa' },
+  { id: 'dinner', label: 'Cena' },
+  { id: 'business', label: 'Business' },
 ] as const
 
 export const SEASONS = [
@@ -27,6 +27,8 @@ export const SEASONS = [
 export type Category = (typeof CATEGORIES)[number]['id']
 export type Occasion = (typeof OCCASIONS)[number]['id']
 export type Season = (typeof SEASONS)[number]['id']
+export type { ColorId }
+export { COLORS, MAX_COLORS }
 
 /** Estado del paso generativo (Hugging Face). */
 export type EnhanceStatus = 'pending' | 'done' | 'failed' | 'rejected'
@@ -45,8 +47,8 @@ export interface Garment {
   category: Category
   occasions: Occasion[]
   seasons: Season[]
-  /** Color principal en hex (#rrggbb). */
-  color: string
+  /** De 1 a 3 colores de la paleta, del más al menos presente. */
+  colors: ColorId[]
   /** Fecha de alta (epoch ms). */
   createdAt: number
   updatedAt: number
@@ -55,10 +57,9 @@ export interface Garment {
   images: Partial<Record<ImageKind, true>>
 }
 
-export type GarmentInput = Pick<Garment, 'category' | 'occasions' | 'seasons' | 'color'>
+export type GarmentInput = Pick<Garment, 'category' | 'occasions' | 'seasons' | 'colors'>
 
-const HEX = /^#[0-9a-f]{6}$/i
-const ids = <T extends { id: string }>(list: readonly T[]) => new Set(list.map((x) => x.id))
+const ids = <T extends { id: string }>(list: readonly T[]) => new Set<string>(list.map((x) => x.id))
 const CATEGORY_IDS = ids(CATEGORIES)
 const OCCASION_IDS = ids(OCCASIONS)
 const SEASON_IDS = ids(SEASONS)
@@ -66,10 +67,12 @@ const SEASON_IDS = ids(SEASONS)
 /** Devuelve la lista de errores de validación (vacía si es válido). */
 export function validateGarmentInput(input: GarmentInput): string[] {
   const errors: string[] = []
-  if (!CATEGORY_IDS.has(input.category)) errors.push('Categoría no válida')
-  if (input.occasions.some((o) => !OCCASION_IDS.has(o))) errors.push('Ocasión no válida')
-  if (input.seasons.some((s) => !SEASON_IDS.has(s))) errors.push('Temporada no válida')
-  if (!HEX.test(input.color)) errors.push('Color no válido (usa #rrggbb)')
+  if (!CATEGORY_IDS.has(input.category)) errors.push('Tipo de prenda no válido')
+  if (!Array.isArray(input.occasions) || input.occasions.some((o) => !OCCASION_IDS.has(o))) errors.push('Categoría no válida')
+  if (!Array.isArray(input.seasons) || input.seasons.some((s) => !SEASON_IDS.has(s))) errors.push('Temporada no válida')
+  if (!Array.isArray(input.colors) || input.colors.length < 1) errors.push('Elige al menos un color')
+  else if (input.colors.length > MAX_COLORS) errors.push(`Máximo ${MAX_COLORS} colores`)
+  else if (input.colors.some((c) => !isColorId(c)) || new Set(input.colors).size !== input.colors.length) errors.push('Color no válido')
   return errors
 }
 
@@ -81,7 +84,7 @@ export function createGarment(input: GarmentInput, now = Date.now(), id: string 
     category: input.category,
     occasions: [...new Set(input.occasions)],
     seasons: [...new Set(input.seasons)],
-    color: input.color.toLowerCase(),
+    colors: [...input.colors],
     createdAt: now,
     updatedAt: now,
     enhance: 'pending',

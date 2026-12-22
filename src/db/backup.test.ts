@@ -5,13 +5,13 @@ import { backupFileName, exportBackup, importBackup, readBackupManifest } from '
 import { addGarment, getImage, listGarments } from './garments'
 import { getDB } from './schema'
 
-const input = { category: 'shoes' as const, occasions: ['party' as const], seasons: ['winter' as const], color: '#112233' }
+const input = { category: 'shoes' as const, occasions: ['dinner' as const], seasons: ['winter' as const], colors: ['black' as const] }
 
 beforeEach(freshDB)
 
 async function seed() {
   const a = await addGarment(input, { original: pngBlob('a-orig'), base: pngBlob('a-base'), mask: pngBlob('a-mask') })
-  const b = await addGarment({ ...input, category: 'bag' }, { original: new Blob([new Uint8Array([0, 255, 1, 254])], { type: 'image/jpeg' }) })
+  const b = await addGarment({ ...input, category: 'jacket' }, { original: new Blob([new Uint8Array([0, 255, 1, 254])], { type: 'image/jpeg' }) })
   await (await getDB()).put('outfits', { id: 'o1', name: 'Cena', garmentIds: [a.id, b.id], createdAt: 5 })
   return { a, b }
 }
@@ -75,7 +75,7 @@ describe('backup', () => {
     await expect(importBackup(truncated)).rejects.toThrow(/fuera de rango/)
 
     const { manifest } = await readBackupManifest(file)
-    manifest.garments[0].color = 'javascript:alert(1)'
+    manifest.garments[0].colors = ['javascript:alert(1)' as never]
     const json = new TextEncoder().encode(JSON.stringify(manifest))
     const header = new Uint8Array(12)
     header.set(new TextEncoder().encode('ARMARIA'))
@@ -84,6 +84,22 @@ describe('backup', () => {
     await expect(importBackup(new Blob([header, json]))).rejects.toThrow(/Color/)
 
     expect(await listGarments()).toEqual([])
+  })
+
+  it('importa una copia hecha con la versión anterior (v1) adaptándola', async () => {
+    const manifest = {
+      format: 'armaria-backup', formatVersion: 1, dbVersion: 1, exportedAt: 1, outfits: [],
+      garments: [{ id: 'old1', category: 'bottom', occasions: ['work'], seasons: ['autumn'], color: '#1c2b4d', createdAt: 1, updatedAt: 1, enhance: 'pending', images: { original: true } }],
+      images: [{ garmentId: 'old1', kind: 'original', type: 'image/jpeg', offset: 0, size: 3 }],
+    }
+    const json = new TextEncoder().encode(JSON.stringify(manifest))
+    const header = new Uint8Array(12)
+    header.set(new TextEncoder().encode('ARMARIA'))
+    header[7] = 1
+    new DataView(header.buffer).setUint32(8, json.length, true)
+    const result = await importBackup(new Blob([header, json, new Uint8Array([1, 2, 3])]))
+    expect(result).toEqual({ garments: 1, outfits: 0, images: 1 })
+    expect((await listGarments())[0]).toMatchObject({ id: 'old1', category: 'trousers', occasions: ['business'], colors: ['navy'] })
   })
 
   it('nombre de archivo con fecha', () => {

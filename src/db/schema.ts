@@ -1,9 +1,10 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { Garment, ImageKind } from '../domain/garment'
 import type { Outfit } from '../domain/outfit'
+import { isGarmentV1, migrateGarmentV1 } from './migrations'
 
 export const DB_NAME = 'armaria'
-export const DB_VERSION = 1
+export const DB_VERSION = 2
 
 export interface StoredImage {
   garmentId: string
@@ -35,7 +36,7 @@ let dbPromise: Promise<DB> | null = null
 
 export function getDB(): Promise<DB> {
   dbPromise ??= openDB<ArmariaDB>(DB_NAME, DB_VERSION, {
-    upgrade(db, oldVersion) {
+    async upgrade(db, oldVersion, _newVersion, tx) {
       // Migraciones incrementales: añadir `if (oldVersion < N)` por cada versión nueva.
       if (oldVersion < 1) {
         const garments = db.createObjectStore('garments', { keyPath: 'id' })
@@ -45,6 +46,15 @@ export function getDB(): Promise<DB> {
         images.createIndex('byGarment', 'garmentId')
         const outfits = db.createObjectStore('outfits', { keyPath: 'id' })
         outfits.createIndex('byCreatedAt', 'createdAt')
+      }
+      if (oldVersion >= 1 && oldVersion < 2) {
+        // v2: tipos, categorías y colores nuevos
+        let cursor = await tx.objectStore('garments').openCursor()
+        while (cursor) {
+          const value: unknown = cursor.value
+          if (isGarmentV1(value)) await cursor.update(migrateGarmentV1(value))
+          cursor = await cursor.continue()
+        }
       }
     },
     blocking() {

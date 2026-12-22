@@ -5,6 +5,9 @@ export const ROUTES = [
   { id: 'ajustes', label: 'Ajustes' },
 ] as const
 
+/** Módulos de la barra inferior. Ajustes se abre desde la barra superior. */
+export const NAV_ROUTES = ROUTES.filter((r) => r.id !== 'ajustes')
+
 export type RouteId = (typeof ROUTES)[number]['id']
 
 export const DEFAULT_ROUTE: RouteId = 'armario'

@@ -14,6 +14,7 @@ import {
   type ImageKind,
 } from '../domain/garment'
 import type { Outfit } from '../domain/outfit'
+import { isGarmentV1, migrateGarmentV1 } from './migrations'
 import { notifyDataChanged } from './events'
 import { DB_VERSION, getDB } from './schema'
 
@@ -98,6 +99,8 @@ export async function readBackupManifest(file: Blob): Promise<{ manifest: Backup
     throw new BackupFormatError('Manifiesto ilegible')
   }
   const payloadStart = HEADER_SIZE + manifestLength
+  // Copias hechas con la base v1: se adaptan a la forma actual antes de validar.
+  if (Array.isArray(manifest?.garments)) manifest.garments = manifest.garments.map((g) => (isGarmentV1(g) ? migrateGarmentV1(g) : g))
   validateManifest(manifest, file.size - payloadStart)
   return { manifest, payloadStart }
 }
