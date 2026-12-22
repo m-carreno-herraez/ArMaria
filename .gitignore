@@ -1,0 +1,27 @@
+# Dependencias y builds
+node_modules/
+dist/
+dev-dist/
+coverage/
+*.tsbuildinfo
+
+# Entorno y secretos (el token de HF NUNCA va al repo: se introduce en Ajustes)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python (carpeta /space)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editor / SO
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
