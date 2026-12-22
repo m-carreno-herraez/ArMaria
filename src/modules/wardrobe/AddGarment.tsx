@@ -23,7 +23,10 @@ export function AddGarment() {
     const errors = validateGarmentInput(fields)
     if (errors.length) return setError(errors.join('. '))
     try {
-      const images = await processUpload(file, setProgress)
+      const { warning, ...images } = await processUpload(file, setProgress)
+      if (warning && !window.confirm(`No se pudo quitar el fondo: ${warning}.\n\n¿Guardar la prenda solo con la foto original? (podrás quitar el fondo después desde su ficha)`)) {
+        return
+      }
       setProgress('Guardando')
       const garment = await addGarment(fields, images)
       void requestPersistentStorage()

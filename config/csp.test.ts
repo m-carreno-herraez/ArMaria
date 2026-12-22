@@ -6,8 +6,9 @@ describe('CSP', () => {
     expect(CSP_DIRECTIVES['connect-src']).toEqual(["'self'", 'https://*.hf.space', 'https://huggingface.co'])
   })
 
-  it('no permite scripts de terceros ni inline/eval', () => {
-    expect(CSP_DIRECTIVES['script-src']).toEqual(["'self'"])
+  it('no permite scripts de terceros ni inline/eval; solo WebAssembly', () => {
+    expect(CSP_DIRECTIVES['script-src']).toEqual(["'self'", "'wasm-unsafe-eval'"])
+    expect(buildCsp()).not.toMatch(/unsafe-inline|'unsafe-eval'/)
   })
 
   it('no contiene comodines abiertos', () => {

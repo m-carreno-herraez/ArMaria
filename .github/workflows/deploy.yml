@@ -27,6 +27,13 @@ jobs:
 
       - run: npm ci
 
+      # El modelo RMBG-1.4 (44 MB) se descarga en el build (scripts/prepare-assets.mjs) con SHA-256 fijado.
+      - name: Cache del modelo
+        uses: actions/cache@v4
+        with:
+          path: public/models
+          key: rmbg-${{ hashFiles('scripts/prepare-assets.mjs') }}
+
       - name: Tests
         run: npm test
 

@@ -25,3 +25,7 @@ venv/
 .DS_Store
 Thumbs.db
 *.log
+
+# Activos de ML generados por scripts/prepare-assets.mjs (runtime WASM y modelo RMBG-1.4)
+public/ort/
+public/models/

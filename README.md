@@ -11,7 +11,8 @@ npm install
 npm run dev        # servidor local en http://localhost:5173
 npm test           # tests unitarios (Vitest)
 npm run e2e        # build con base /ArmarIA/ + smoke test en Chrome (PWA, offline, CSP)
-npm run build      # build de producción en dist/
+npm run build      # build de producción en dist/ (descarga antes el modelo si falta)
+npm run assets     # prepara public/ort y public/models (modelo de quitar fondo)
 npm run icons      # regenera los iconos provisionales de public/
 ```
 
@@ -33,6 +34,22 @@ Todo se guarda en IndexedDB del móvil (base `armaria`): prendas, imágenes como
 
 **Ajustes → Copia de seguridad** exporta un archivo `.armaria` con todo el armario. Al importar se puede elegir entre *combinar* (añade y sobrescribe por id) o *reemplazar todo*. El archivo se valida entero antes de escribir nada. Su formato está documentado en [src/db/backup.ts](src/db/backup.ts).
 
+## Quitar el fondo (fase 3)
+
+Al subir una prenda, todo ocurre en el móvil, sin red tras la primera vez:
+
+1. La foto se reduce a 2048 px (se guarda como `original`).
+2. **4a**: RMBG-1.4 (ONNX cuantizado, 44 MB) con `onnxruntime-web` en un Web Worker, WASM de un hilo. Produce la máscara.
+3. **4b**: se limpia la máscara (se descartan motas y restos sueltos), se recorta a la prenda, se centra en un cuadrado de 1024 px con margen del 8 % y se pone sobre fondo gris claro liso (`#d9d9d9`). Se guardan `base` (JPEG) y `mask` (PNG, misma colocación).
+
+Si este paso falla (modelo sin descargar y sin red, o sin prenda en la foto) la prenda se puede guardar solo con la original, y desde su ficha hay un botón **Quitar fondo** para repetirlo.
+
+**Dónde está el modelo.** La CSP no permite CDNs ni redirecciones de Hugging Face, así que el modelo y el runtime WASM se sirven desde el propio sitio: `scripts/prepare-assets.mjs` los deja en `public/models/` y `public/ort/` (en `.gitignore`) con la revisión y el SHA-256 fijados, y se ejecuta solo en `npm run dev` y `npm run build`. El service worker los guarda en la caché `ml-assets` la primera vez que se usan (unos 60 MB; no se precachean).
+
+**Licencia.** RMBG-1.4 (BRIA AI) es *source-available* para **uso no comercial** ([términos](https://bria.ai/bria-huggingface-model-license-agreement/)). Esta app es de uso personal. Si algún día se usa con fines comerciales hace falta una licencia de BRIA o cambiar de modelo.
+
+**Rendimiento medido** (Chrome de escritorio, WASM de un hilo): ~7–8 s por prenda, incluida la carga del modelo. En un móvil será más lento; no está medido.
+
 ## Token de Hugging Face (seguridad)
 
 - El token se introduce en **Ajustes** y se guarda **solo en `localStorage`** del móvil.
@@ -44,7 +61,7 @@ Todo se guarda en IndexedDB del móvil (base `armaria`): prendas, imágenes como
 
 El build inyecta una CSP en `index.html` (ver [config/csp.ts](config/csp.ts)):
 
-- `script-src 'self'`: no se cargan scripts de terceros.
+- `script-src 'self' 'wasm-unsafe-eval'`: no se cargan scripts de terceros; `wasm-unsafe-eval` solo permite compilar WebAssembly (no habilita `eval()` de JS).
 - `connect-src 'self' https://*.hf.space https://huggingface.co`.
 
 En desarrollo la CSP no se aplica porque bloquearía el HMR de Vite.

@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { deleteGarment, getGarment, updateGarment } from '../../db/garments'
+import { deleteGarment, getGarment, getImage, putImage, updateGarment } from '../../db/garments'
 import { CATEGORIES, labelOf, OCCASIONS, SEASONS, validateGarmentInput, type Garment, type GarmentInput, type ImageKind } from '../../domain/garment'
+import { buildBase } from '../../pipeline/processUpload'
 import { href, navigate } from '../../routes'
 import { useLiveQuery } from '../../ui/hooks'
 import { GarmentFields } from './GarmentFields'
@@ -25,6 +26,7 @@ export function GarmentDetail({ id }: { id: string }) {
 function Detail({ garment }: { garment: Garment }) {
   const [editing, setEditing] = useState<GarmentInput | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [progress, setProgress] = useState<string | null>(null)
 
   async function save() {
     if (!editing) return
@@ -33,6 +35,22 @@ function Detail({ garment }: { garment: Garment }) {
     await updateGarment(garment.id, editing)
     setEditing(null)
     setError(null)
+  }
+
+  async function removeBackground() {
+    setError(null)
+    try {
+      const original = await getImage(garment.id, 'original')
+      if (!original) throw new Error('Falta la foto original')
+      const { base, mask, warning } = await buildBase(original, setProgress)
+      if (warning || !base || !mask) throw new Error(warning ?? 'No se pudo quitar el fondo')
+      await putImage(garment.id, 'base', base)
+      await putImage(garment.id, 'mask', mask)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setProgress(null)
+    }
   }
 
   async function remove() {
@@ -84,6 +102,16 @@ function Detail({ garment }: { garment: Garment }) {
           </button>{' '}
           <button onClick={remove}>Borrar</button>
         </>
+      )}
+
+      {!garment.images.base && (
+        <p>
+          <button onClick={removeBackground} disabled={!!progress}>
+            Quitar fondo
+          </button>
+          {progress && <span role="status"> {progress}…</span>}
+          {!editing && error && <span role="alert"> {error}</span>}
+        </p>
       )}
 
       {kinds.length > 1 && (

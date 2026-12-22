@@ -8,7 +8,8 @@ import type { Plugin } from 'vite'
  */
 export const CSP_DIRECTIVES: Record<string, string[]> = {
   'default-src': ["'self'"],
-  'script-src': ["'self'"],
+  // 'wasm-unsafe-eval' solo permite compilar WebAssembly (onnxruntime-web); no habilita eval() de JS.
+  'script-src': ["'self'", "'wasm-unsafe-eval'"],
   'style-src': ["'self'"],
   'img-src': ["'self'", 'blob:', 'data:'],
   'connect-src': ["'self'", 'https://*.hf.space', 'https://huggingface.co'],
