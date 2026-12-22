@@ -62,13 +62,58 @@ describe('cleanMask', () => {
     const m = new Uint8Array(W * H)
     fill(m, 20, 10, 39, 29) // prenda 20x20
     fill(m, 2, 2, 4, 3, 90) // mota tenue (nunca llega a sólida)
-    fill(m, 55, 35, 55, 35, 255) // 1 píxel sólido: menos del 2 % del área
+    fill(m, 55, 35, 55, 35, 255) // 1 píxel sólido: diminuto frente a la prenda
     const out = cleanMask(m, W, H)!
     expect(out.bounds).toEqual({ x: 20, y: 10, width: 20, height: 20 })
     expect(out.kept).toBe(1)
-    expect(out.dropped).toBe(2)
+    expect(out.dropped).toBe(1) // la mota tenue ni siquiera cuenta como pieza
     expect(out.data[2 * W + 2]).toBe(0)
     expect(out.data[15 * W + 25]).toBe(255)
+  })
+
+  it('descarta manchas de fondo grandes (hasta ~15 % de la prenda) y el recorte se ajusta a la prenda', () => {
+    const m = new Uint8Array(W * H)
+    fill(m, 20, 10, 39, 29) // prenda: 400 px
+    fill(m, 2, 2, 8, 9) // mancha sólida de 56 px = 14 % de la prenda
+    fill(m, 50, 30, 57, 36) // otra de 56 px
+    const out = cleanMask(m, W, H)!
+    expect(out.kept).toBe(1)
+    expect(out.dropped).toBe(2)
+    expect(out.bounds).toEqual({ x: 20, y: 10, width: 20, height: 20 })
+  })
+
+  it('corta el puente tenue que une una mancha de fondo a la prenda', () => {
+    const m = new Uint8Array(W * H)
+    fill(m, 20, 10, 39, 29) // prenda: 400 px
+    fill(m, 50, 14, 55, 19) // mancha sólida de 36 px
+    fill(m, 40, 16, 49, 16, 60) // puente tenue que las une (por encima del umbral, por debajo de sólido)
+    const out = cleanMask(m, W, H)!
+    expect(out.kept).toBe(1)
+    expect(out.dropped).toBe(1)
+    expect(out.data[16 * W + 52]).toBe(0) // la mancha ya no está
+    expect(out.bounds.x + out.bounds.width).toBeLessThanOrEqual(43) // el recorte llega solo un poco más allá de la prenda
+    expect(out.data[16 * W + 40]).toBe(60) // el borde suave pegado a la prenda se conserva
+  })
+
+  it('rellena los huecos pequeños dentro de la prenda y respeta los grandes', () => {
+    const m = new Uint8Array(W * H)
+    fill(m, 10, 5, 49, 34) // prenda 40x30 = 1200 px
+    fill(m, 25, 15, 26, 16, 0) // hueco de 4 px, rodeado de prenda
+    m[20 * W + 30] = 60 // píxel dudoso suelto
+    fill(m, 15, 8, 24, 12, 0) // hueco real de 50 px (> 2 % de la prenda)
+    const out = cleanMask(m, W, H)!
+    expect(out.data[15 * W + 25]).toBe(255)
+    expect(out.data[16 * W + 26]).toBe(255)
+    expect(out.data[20 * W + 30]).toBe(255)
+    expect(out.data[10 * W + 20]).toBe(0)
+  })
+
+  it('no rellena el fondo que llega al borde (p. ej. el espacio entre las piernas)', () => {
+    const m = new Uint8Array(W * H)
+    fill(m, 10, 5, 49, 34)
+    fill(m, 25, 20, 26, 34, 0) // hendidura abierta por abajo
+    const out = cleanMask(m, W, H)!
+    expect(out.data[28 * W + 25]).toBe(0)
   })
 
   it('conserva varias partes grandes (p. ej. un par de zapatos)', () => {

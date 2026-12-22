@@ -214,6 +214,8 @@ try {
   await page.getByRole('button', { name: 'Camiseta', exact: true }).click()
   await page.getByRole('button', { name: 'Camisa', exact: true }).click()
   check((await pressed(page, 'Camisa')) && !(await pressed(page, 'Camiseta')), 'tipo de prenda: solo se puede elegir uno')
+  await page.getByRole('button', { name: 'Jersey', exact: true }).click()
+  check((await pressed(page, 'Jersey')) && !(await pressed(page, 'Camisa')), 'tipo de prenda: existe Jersey')
   await page.getByRole('button', { name: 'Camiseta', exact: true }).click()
   // categoría: varias
   await page.getByRole('button', { name: 'Casual', exact: true }).click()

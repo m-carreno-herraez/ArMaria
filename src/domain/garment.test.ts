@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createGarment, displayImageKind, validateGarmentInput, type GarmentInput } from './garment'
+import { CATEGORIES, createGarment, displayImageKind, labelOf, validateGarmentInput, type GarmentInput } from './garment'
 
 const ok: GarmentInput = { category: 'tshirt', occasions: ['casual'], seasons: ['summer'], colors: ['red'] }
 
@@ -8,6 +8,11 @@ describe('garment', () => {
     expect(validateGarmentInput(ok)).toEqual([])
     // @ts-expect-error valores no válidos a propósito
     expect(validateGarmentInput({ category: 'x', occasions: ['y'], seasons: ['z'], colors: ['rojo'] })).toHaveLength(4)
+  })
+
+  it('acepta Jersey como tipo de prenda', () => {
+    expect(validateGarmentInput({ ...ok, category: 'sweater' })).toEqual([])
+    expect(labelOf(CATEGORIES, 'sweater')).toBe('Jersey')
   })
 
   it('exige entre 1 y 3 colores distintos', () => {

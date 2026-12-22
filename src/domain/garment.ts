@@ -7,6 +7,7 @@ export const CATEGORIES = [
   { id: 'shoes', label: 'Zapatos' },
   { id: 'tshirt', label: 'Camiseta' },
   { id: 'shirt', label: 'Camisa' },
+  { id: 'sweater', label: 'Jersey' },
   { id: 'coat', label: 'Abrigo' },
 ] as const
 
