@@ -68,7 +68,7 @@ SCHEDULER_CONFIG = {
 pipe = QwenImageEditPlusPipeline.from_pretrained(
     MODEL_ID,
     scheduler=FlowMatchEulerDiscreteScheduler.from_config(SCHEDULER_CONFIG),
-    torch_dtype=torch.bfloat16,
+    dtype=torch.bfloat16,
 )
 pipe.load_lora_weights(LIGHTNING_REPO, weight_name=LIGHTNING_FILE, adapter_name="lightning")
 if USE_EXTRACT_OUTFIT:

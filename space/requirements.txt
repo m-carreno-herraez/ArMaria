@@ -1,6 +1,8 @@
 # gradio y spaces los instala/preinstala Hugging Face según el README del Space (sdk_version).
 # ZeroGPU admite PyTorch desde 2.8.0 (https://huggingface.co/docs/hub/spaces-zerogpu).
 torch==2.8.0
+# Qwen2VLVideoProcessor (parte del procesador de Qwen-Image-Edit) exige torchvision; 0.23.0 es la pareja de torch 2.8.0.
+torchvision==0.23.0
 diffusers>=0.36.0
 transformers
 accelerate
