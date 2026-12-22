@@ -1,0 +1,10 @@
+# gradio y spaces los instala/preinstala Hugging Face según el README del Space (sdk_version).
+# ZeroGPU admite PyTorch desde 2.8.0 (https://huggingface.co/docs/hub/spaces-zerogpu).
+torch==2.8.0
+diffusers>=0.36.0
+transformers
+accelerate
+peft
+safetensors
+sentencepiece
+pillow
