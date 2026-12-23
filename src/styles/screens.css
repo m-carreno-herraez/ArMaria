@@ -85,8 +85,10 @@
 }
 
 
+/* "backwards" y no "both": con "forwards" el contenedor sigue contando como transformado al terminar y
+   ancla a sí mismo los hijos con position: fixed (la hoja de añadir salía al final de la página, no de la pantalla). */
 .screen-in {
-  animation: screen-in 0.5s var(--out) both;
+  animation: screen-in 0.5s var(--out) backwards;
 }
 @keyframes screen-in {
   from {
