@@ -281,3 +281,295 @@
 .settings input[type='checkbox'] {
   accent-color: var(--ink);
 }
+
+/* ---------- Outfits: flat lay ---------- */
+/* Mismo gris que el fondo de las fotos base (BASE_BACKGROUND en pipeline/geometry.ts): las prendas forman una sola superficie */
+.board {
+  display: grid;
+  aspect-ratio: 4 / 5;
+  background: #d9d9d9;
+  overflow: hidden;
+}
+.board--plain {
+  grid-template: 'top bottom' minmax(0, 2fr) 'shoes shoes' minmax(0, 0.7fr) / minmax(0, 1fr) minmax(0, 1fr);
+}
+.board--outer {
+  grid-template: 'outer top' minmax(0, 1fr) 'outer bottom' minmax(0, 1fr) 'shoes shoes' minmax(0, 0.7fr) / minmax(0, 1fr) minmax(0, 1fr);
+}
+.board--two-outer {
+  grid-template: 'coat top' minmax(0, 1fr) 'jacket bottom' minmax(0, 1fr) 'shoes shoes' minmax(0, 0.7fr) / minmax(0, 1fr) minmax(0, 1fr);
+}
+.board__cell {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+}
+.board__cell img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.board__cell:has(.board__empty) {
+  outline: 1px dashed rgba(0, 0, 0, 0.3);
+  outline-offset: -6px;
+}
+.board__empty {
+  color: var(--mute);
+  text-align: center;
+  padding: var(--s2);
+}
+
+/* ---------- Construye tu outfit ---------- */
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 var(--s4);
+  border: 1px solid var(--ink);
+}
+.segmented button {
+  min-height: 44px;
+  border: 0;
+  background: var(--paper);
+}
+.segmented button + button {
+  border-left: 1px solid var(--ink);
+}
+.segmented button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.builder .filter-bar {
+  margin-top: var(--s4);
+}
+.filter-bar__summary {
+  color: var(--mute);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.carousel {
+  display: flex;
+  gap: var(--s3);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 var(--s4);
+  padding: var(--s4);
+  scrollbar-width: none;
+}
+.carousel::-webkit-scrollbar {
+  display: none;
+}
+.slide {
+  flex: 0 0 min(80%, 420px); /* la siguiente asoma: invita a deslizar */
+  scroll-snap-align: start;
+  display: grid;
+  gap: var(--s3);
+  align-content: start;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+.slide--leaving {
+  opacity: 0;
+  transform: translateY(12px) scale(0.98);
+}
+.slide__actions {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: var(--s2);
+  align-items: center;
+}
+.slide__count {
+  min-width: 3.5em;
+  color: var(--mute);
+}
+
+.build {
+  display: grid;
+  gap: var(--s5);
+  padding: var(--s4) var(--s4) var(--s6);
+}
+.build__preview {
+  position: sticky;
+  top: var(--top-h);
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 42% minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: var(--s2) var(--s3);
+  margin: calc(-1 * var(--s4)) calc(-1 * var(--s4)) 0;
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--ink);
+  background: var(--paper);
+}
+.build__preview .board {
+  grid-row: 1 / span 2;
+}
+.build__preview .btn {
+  align-self: end;
+}
+.build__preview .notice--row {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.build__verdict {
+  align-self: start;
+  font-size: 13px;
+}
+.build__hint {
+  color: var(--mute);
+}
+.build__problems {
+  display: grid;
+  gap: var(--s1);
+  padding-left: var(--s3);
+  border-left: 2px solid var(--ink);
+}
+.picker__row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin: 0 calc(-1 * var(--s4));
+  padding: 0 var(--s4) 2px;
+  scrollbar-width: none;
+}
+.picker__row::-webkit-scrollbar {
+  display: none;
+}
+.picker__none {
+  color: var(--mute);
+}
+.picker__none a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.thumb {
+  flex: none;
+  width: 88px;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 1px solid transparent;
+  background: #d9d9d9;
+}
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.thumb[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+@media (min-width: 900px) {
+  .build {
+    grid-template-columns: minmax(320px, 400px) 1fr;
+    column-gap: var(--s6);
+    align-items: start;
+  }
+  .build__preview {
+    top: calc(var(--top-h) + var(--s4));
+    grid-row: 1 / span 5;
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .build__preview .board {
+    grid-row: auto;
+  }
+  .build__verdict {
+    font-size: 15px;
+  }
+  .picker {
+    grid-column: 2;
+  }
+}
+
+/* ---------- Outfits guardados ---------- */
+.outfit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s5) var(--s3);
+  padding: 0 var(--s4) var(--s6);
+}
+@media (min-width: 900px) {
+  .outfit-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.outfit-card {
+  display: grid;
+  gap: var(--s2);
+}
+.outfit-card__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.outfit-card__occasion {
+  color: var(--mute);
+}
+.outfit-detail .board {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.field {
+  display: grid;
+  gap: var(--s2);
+}
+.field input {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--ink);
+  background: none;
+  font-size: 16px; /* evita el zoom automático de iOS */
+}
+.field input:focus-visible {
+  outline: none;
+  border-bottom-width: 2px;
+}
+
+.empty--action {
+  display: grid;
+  gap: var(--s4);
+  justify-items: center;
+}
+.notice--inset {
+  margin: 0 var(--s4) var(--s4);
+}
+.notice__actions {
+  display: flex;
+  gap: var(--s4);
+}
+.notice__actions a,
+.notice__actions button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.filter-panel[hidden] {
+  display: none;
+}
+.build__verdict .label {
+  display: block;
+  margin-bottom: var(--s1);
+}
+/* En la vista previa compacta del móvil, los huecos vacíos son estrechos: rótulo más pequeño para que quepa */
+@media (max-width: 899px) {
+  .build__preview .board__empty {
+    padding: 2px;
+    font-size: 9px;
+    letter-spacing: 0.02em;
+  }
+}

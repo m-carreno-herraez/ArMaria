@@ -406,6 +406,126 @@ try {
   await p2.getByRole('button', { name: 'Quitar fondo' }).waitFor()
   check(true, 'la ficha ofrece quitar el fondo más adelante')
   await ctx2.close()
+
+  // ---------- Outfits: sugerencias, crea el tuyo y guardados ----------
+  console.log('Outfits')
+  const ctx3 = await browser.newContext({ ...MOBILE, serviceWorkers: 'block' })
+  const p3 = await ctx3.newPage()
+  const p3errors = []
+  p3.on('pageerror', (e) => p3errors.push(String(e)))
+  p3.on('dialog', (d) => d.accept())
+  await p3.goto(URL)
+  await p3.locator('.splash').waitFor(SPLASH_GONE)
+  // Armario sembrado directamente en IndexedDB (prendas de colores lisos) para no depender del modelo
+  await p3.evaluate(async () => {
+    const items = [
+      ['camiseta-blanca', 'tshirt', 'white', '#f4f4f2', ['casual'], []],
+      ['jersey-verde', 'sweater', 'green', '#3f7d44', ['casual'], ['winter']],
+      ['vaquero', 'trousers', 'blue', '#2f62b5', ['casual'], []],
+      ['pantalon-gris', 'trousers', 'grey', '#8c8c8c', ['casual'], []],
+      ['mocasines', 'shoes', 'brown', '#6b4528', ['casual'], []],
+      ['botas-negras', 'shoes', 'black', '#111111', ['casual'], []],
+      ['bailarinas-rojas', 'shoes', 'red', '#b3261e', ['casual'], []],
+      ['abrigo-camel', 'coat', 'beige', '#d8c4a0', ['casual'], ['autumn', 'winter']],
+    ]
+    const db = await new Promise((r, j) => { const q = indexedDB.open('armaria'); q.onsuccess = () => r(q.result); q.onerror = j })
+    const blobs = []
+    for (const [, , , hex] of items) {
+      const c = new OffscreenCanvas(256, 256)
+      const x = c.getContext('2d')
+      x.fillStyle = '#d9d9d9'; x.fillRect(0, 0, 256, 256)
+      x.fillStyle = hex; x.fillRect(48, 32, 160, 192)
+      blobs.push(await c.convertToBlob({ type: 'image/jpeg' }))
+    }
+    const tx = db.transaction(['garments', 'images'], 'readwrite')
+    items.forEach(([id, category, color, , occasions, seasons], i) => {
+      tx.objectStore('garments').put({ id, category, colors: [color], occasions, seasons, createdAt: i + 1, updatedAt: i + 1, enhance: 'skipped', images: { original: true, base: true } })
+      tx.objectStore('images').put({ garmentId: id, kind: 'base', blob: blobs[i] })
+      tx.objectStore('images').put({ garmentId: id, kind: 'original', blob: blobs[i] })
+    })
+    await new Promise((r) => (tx.oncomplete = r))
+    db.close()
+  })
+  await p3.goto(URL + '#/outfit')
+  await p3.reload()
+  await p3.locator('.splash').waitFor(SPLASH_GONE)
+  const carousel = p3.getByRole('list', { name: 'Sugerencias' })
+  await carousel.waitFor()
+  const slides = carousel.getByRole('listitem')
+  const n0 = await slides.count()
+  check(n0 >= 4, `sugiere outfits con el armario (${n0})`)
+  check((await p3.locator('.filter-bar__summary').textContent()).trim().length > 0, 'el filtro de temporada viene puesto y se ve resumido')
+  const firstSave = await slides.first().getByRole('button', { name: 'Guardar' }).boundingBox()
+  check(firstSave.y + firstSave.height <= 844 - 56, `en el móvil, Guardar se ve sin desplazarse (y ${Math.round(firstSave.y + firstSave.height)})`)
+  const reasons = await carousel.locator('.slide__reason').allTextContents()
+  check(reasons.every((r) => r.trim().length > 0), 'cada sugerencia dice por qué combina')
+  const boards = await carousel.locator('.board').evaluateAll((els) => els.slice(0, 3).map((b) => { const r = b.getBoundingClientRect(); return [...b.querySelectorAll('img')].every((i) => { const q = i.getBoundingClientRect(); return q.bottom <= r.bottom + 1 && q.top >= r.top - 1 }) }))
+  check(boards.every(Boolean), 'las prendas caben enteras en el tablero (sin recortar los zapatos)')
+  await shot(p3, '12-sugerencias')
+
+  await slides.first().getByRole('button', { name: 'Descartar' }).click()
+  await p3.waitForFunction((n) => document.querySelectorAll('.carousel > li').length === n - 1, n0)
+  check(true, 'descartar quita la sugerencia')
+  await slides.first().getByRole('button', { name: 'Guardar' }).click()
+  await p3.getByRole('status').filter({ hasText: 'Outfit guardado' }).waitFor()
+  await p3.waitForFunction((n) => document.querySelectorAll('.carousel > li').length === n - 2, n0)
+  check(true, 'guardar quita la sugerencia y avisa')
+  await p3.reload()
+  await p3.locator('.splash').waitFor(SPLASH_GONE)
+  await carousel.waitFor()
+  check((await slides.count()) === n0 - 2, 'las descartadas y guardadas no vuelven al recargar')
+
+  await p3.getByRole('button', { name: 'Crea el tuyo' }).click()
+  await p3.getByRole('button', { name: 'Guardar outfit' }).waitFor()
+  check(await p3.getByRole('button', { name: 'Guardar outfit' }).isDisabled(), 'crea el tuyo: hace falta elegir al menos dos prendas')
+  await p3.getByRole('button', { name: 'Jersey, Verde' }).click()
+  await p3.getByRole('button', { name: 'Pantalones, Gris' }).click()
+  await p3.getByRole('button', { name: 'Zapatos, Rojo' }).click()
+  await p3.getByText('El verde y el rojo compiten entre sí').waitFor()
+  check(true, 'avisa cuando dos colores intensos no combinan')
+  await p3.getByRole('button', { name: 'Zapatos, Marrón' }).click()
+  await p3.getByText('Combina bien').waitFor()
+  check(await p3.getByRole('button', { name: 'Zapatos, Marrón' }).getAttribute('aria-pressed') === 'true' && (await p3.getByRole('button', { name: 'Zapatos, Rojo' }).getAttribute('aria-pressed')) === 'false', 'una sola prenda por hueco')
+  const preview = await p3.locator('.build__preview').boundingBox()
+  await p3.getByRole('button', { name: 'Abrigo, Beige' }).click()
+  const previewAfter = await p3.locator('.build__preview').boundingBox()
+  check(previewAfter.y >= 0 && previewAfter.y < 120 && preview.height === previewAfter.height, 'la vista previa sigue a la vista al elegir prendas de abajo')
+  await shot(p3, '13-crea-el-tuyo')
+  await p3.getByRole('button', { name: 'Guardar outfit' }).click()
+  await p3.getByRole('status').filter({ hasText: 'Outfit guardado' }).waitFor()
+
+  await p3.getByRole('status').getByRole('link', { name: 'Ver guardados' }).click()
+  const savedList = p3.getByRole('list', { name: 'Outfits' })
+  await savedList.waitFor()
+  check((await savedList.getByRole('listitem').count()) === 2, 'los dos outfits aparecen en guardados')
+  check(await savedList.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length === 2), 'guardados en 2 columnas')
+  await shot(p3, '14-guardados')
+  await savedList.getByRole('link').first().click()
+  const nameBox = p3.getByRole('textbox', { name: 'Nombre' })
+  await nameBox.fill('Lunes')
+  await nameBox.press('Enter')
+  await p3.getByRole('button', { name: 'Cena', exact: true }).click()
+  await p3.waitForFunction(() => document.querySelector('.review__bar h1')?.textContent === 'Lunes')
+  const dinnerOn = await p3
+    .waitForFunction(() => [...document.querySelectorAll('.tag')].find((b) => b.textContent === 'Cena')?.getAttribute('aria-pressed') === 'true', null, { timeout: 5000 })
+    .then(() => true, () => false)
+  const storedOutfit = await p3.evaluate(async () => {
+    const db = await new Promise((r, j) => { const q = indexedDB.open('armaria'); q.onsuccess = () => r(q.result); q.onerror = j })
+    const all = await new Promise((r) => { const q = db.transaction('outfits').objectStore('outfits').getAll(); q.onsuccess = () => r(q.result) })
+    db.close()
+    return all.find((o) => o.name === 'Lunes')
+  })
+  check(dinnerOn && storedOutfit?.occasion === 'dinner', `nombre y categoría del outfit se guardan (${JSON.stringify(storedOutfit && { name: storedOutfit.name, occasion: storedOutfit.occasion })})`)
+  await shot(p3, '15-outfit')
+  await p3.getByRole('link', { name: '‹ Guardados' }).click()
+  await savedList.waitFor()
+  check((await savedList.textContent()).includes('Lunes'), 'la lista muestra el nombre')
+  await savedList.getByRole('link').first().click()
+  await p3.getByRole('button', { name: 'Borrar outfit' }).click()
+  await savedList.waitFor()
+  check((await savedList.getByRole('listitem').count()) === 1, 'borrar un outfit')
+  check(p3errors.length === 0, `outfits sin errores de página ${p3errors.join(' | ')}`)
+  await ctx3.close()
 } finally {
   await browser.close()
   if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(preview.pid), '/T', '/F'], { stdio: 'ignore' })

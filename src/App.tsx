@@ -21,7 +21,7 @@ export function App() {
       <main className="app-main">
         {id === 'armario' && <WardrobePage params={params} />}
         {id === 'outfit' && <OutfitBuilderPage />}
-        {id === 'guardados' && <SavedOutfitsPage />}
+        {id === 'guardados' && <SavedOutfitsPage params={params} />}
         {id === 'ajustes' && <SettingsPage />}
       </main>
       <nav className="tabbar" aria-label="Principal">
