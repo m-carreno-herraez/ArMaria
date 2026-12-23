@@ -1,5 +1,5 @@
 import { CATEGORIES, labelOf, type Garment } from '../../domain/garment'
-import { SLOTS, slotOf, type SlotId } from '../../domain/outfit'
+import { assignSlots, SLOTS, slotOf, type SlotId } from '../../domain/outfit'
 import { GarmentImage } from '../wardrobe/GarmentImage'
 
 interface Props {
@@ -18,8 +18,8 @@ interface Props {
  * como una sola superficie. Exterior a la izquierda, arriba y pantalón a la derecha, zapatos abajo.
  */
 export function OutfitBoard({ garments, layout = 'auto', label }: Props) {
-  const bySlot = new Map<SlotId, Garment>()
-  for (const g of garments) bySlot.set(slotOf(g.category), g)
+  // El jersey puede ir arriba o como capa: se coloca según lo que haya en el outfit
+  const bySlot = assignSlots(garments) ?? new Map<SlotId, Garment>(garments.map((g) => [slotOf(g.category), g]))
   const hasCoat = bySlot.has('coat')
   const hasJacket = bySlot.has('jacket')
   const variant = layout === 'full' || (hasCoat && hasJacket) ? 'two-outer' : hasCoat || hasJacket ? 'outer' : 'plain'
@@ -33,7 +33,7 @@ export function OutfitBoard({ garments, layout = 'auto', label }: Props) {
         // con una sola capa exterior, ocupa la columna entera
         const area = variant === 'outer' && (s.id === 'coat' || s.id === 'jacket') ? 'outer' : s.id
         return (
-          <div key={s.id} className="board__cell" style={{ gridArea: area }}>
+          <div key={s.id} className="board__cell" data-slot={s.id} style={{ gridArea: area }}>
             {g ? <GarmentImage garment={g} alt="" /> : <span className="board__empty label">{s.label}</span>}
           </div>
         )

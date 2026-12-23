@@ -313,14 +313,14 @@ try {
 
   // ---------- Filtros ----------
   console.log('Filtros')
+  // El tipo de prenda es un índice con contador; solo aparecen los tipos que hay
+  const index = page.getByRole('group', { name: 'Tipo de prenda' })
+  check((await index.getByRole('button').allTextContents()).join('|') === 'Todo1|Camisetas1', `índice de tipos con contador (${(await index.getByRole('button').allTextContents()).join('|')})`)
+  check((await page.getByRole('button', { name: 'Limpiar' }).count()) === 0, 'sin filtros no aparece Limpiar')
+  await index.getByRole('button', { name: /^Camisetas/ }).click()
+  check((await grid.getByRole('listitem').count()) === 1 && (await index.getByRole('button', { name: /^Camisetas/ }).getAttribute('aria-pressed')) === 'true', 'filtrar por tipo desde el índice')
   await page.getByRole('button', { name: /^Filtrar/ }).click()
   await shot(page, '09-filtros')
-  await page.getByRole('button', { name: 'Zapatos', exact: true }).click()
-  await page.getByText('Ninguna prenda coincide con los filtros.').waitFor()
-  check(true, 'filtrar por tipo sin coincidencias')
-  await page.getByRole('button', { name: 'Zapatos', exact: true }).click()
-  await page.getByRole('button', { name: 'Camiseta', exact: true }).click()
-  check((await grid.getByRole('listitem').count()) === 1, 'filtrar por tipo con coincidencia')
   await page.getByRole('button', { name: 'Cena', exact: true }).click()
   await page.getByText('Ninguna prenda coincide con los filtros.').waitFor()
   await page.getByRole('button', { name: 'Casual', exact: true }).click()
@@ -330,16 +330,33 @@ try {
   await page.getByText('Ninguna prenda coincide con los filtros.').waitFor()
   await page.getByRole('button', { name: 'Rojo', exact: true }).click()
   check((await grid.getByRole('listitem').count()) === 1, 'filtrar por color')
+  check((await page.getByRole('button', { name: /^Filtrar/ }).textContent()) === 'Filtrar (3)', 'Filtrar cuenta los filtros del panel (Casual, Azul y Rojo)')
   await page.getByRole('button', { name: 'Limpiar' }).click()
-  check((await grid.getByRole('listitem').count()) === 1 && (await pressed(page, 'Camiseta')) === false, 'limpiar filtros')
+  check(
+    (await grid.getByRole('listitem').count()) === 1 && (await index.getByRole('button', { name: /^Todo/ }).getAttribute('aria-pressed')) === 'true' && !(await pressed(page, 'Rojo')),
+    'Limpiar quita tipo, categoría y color',
+  )
+  check((await page.getByRole('button', { name: 'Limpiar' }).count()) === 0, 'Limpiar desaparece al no haber filtros')
+  await page.getByRole('button', { name: /^Filtrar/ }).click()
+  // Densidad de la rejilla: 2, 3 o 4 columnas, y se recuerda
+  await page.getByRole('button', { name: '2 columnas' }).click()
+  check(await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length === 2), 'rejilla a 2 columnas')
+  await page.reload()
+  await page.locator('.splash').waitFor(SPLASH_GONE)
+  await grid.getByRole('listitem').first().waitFor()
+  check(await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length === 2), 'la densidad elegida se recuerda')
+  await page.getByRole('button', { name: '3 columnas' }).click()
+  const cutout = await grid.locator('.cutout img').first().evaluate((i) => getComputedStyle(i).maskImage)
+  check(cutout.startsWith('url("blob:'), `la prenda se ve recortada con su máscara (${cutout.slice(0, 20)})`)
 
   // ---------- Ficha, edición, copia de seguridad ----------
   console.log('Ficha y copia de seguridad')
   await grid.getByRole('link').first().click()
   await page.getByRole('heading', { level: 1, name: 'Camiseta' }).waitFor()
-  const tags = page.getByRole('list', { name: 'Etiquetas' })
+  const tags = page.locator('dl.facts')
   const tagText = await tags.textContent()
-  check(['Camiseta', 'Casual', 'Rojo', 'Invierno'].every((t) => tagText.includes(t)), `la ficha muestra las etiquetas (${tagText})`)
+  check(['Color', 'Rojo', 'Categoría', 'Casual', 'Temporada', 'Invierno'].every((t) => tagText.includes(t)), `la ficha muestra las etiquetas en filas (${tagText})`)
+  check((await page.locator('.layer-bar').textContent()).trim() === '‹ Armario', 'la barra de la ficha solo lleva el botón de volver')
   await shot(page, '10-ficha')
   await page.getByRole('button', { name: 'Editar' }).click()
   await page.getByRole('button', { name: 'Cena', exact: true }).click()
@@ -457,10 +474,12 @@ try {
   check((await p3.locator('.filter-bar__summary').textContent()).trim().length > 0, 'el filtro de temporada viene puesto y se ve resumido')
   const firstSave = await slides.first().getByRole('button', { name: 'Guardar' }).boundingBox()
   check(firstSave.y + firstSave.height <= 844 - 56, `en el móvil, Guardar se ve sin desplazarse (y ${Math.round(firstSave.y + firstSave.height)})`)
-  const reasons = await carousel.locator('.slide__reason').allTextContents()
-  check(reasons.every((r) => r.trim().length > 0), 'cada sugerencia dice por qué combina')
-  const boards = await carousel.locator('.board').evaluateAll((els) => els.slice(0, 3).map((b) => { const r = b.getBoundingClientRect(); return [...b.querySelectorAll('img')].every((i) => { const q = i.getBoundingClientRect(); return q.bottom <= r.bottom + 1 && q.top >= r.top - 1 }) }))
-  check(boards.every(Boolean), 'las prendas caben enteras en el tablero (sin recortar los zapatos)')
+  check((await slides.first().locator('p').count()) === 0, 'las sugerencias no llevan frase que comente el outfit')
+  const progress = await p3.locator('.progress').boundingBox()
+  check(Math.abs(progress.y + progress.height - (844 - 56)) <= 2, `el carrusel ocupa todo el alto libre (abajo en ${Math.round(progress.y + progress.height)})`)
+  check((await p3.locator('.progress .label').textContent()).replace(/\s/g, '') === `1/${n0}`, 'contador de sugerencias bajo el carrusel')
+  const boards = await carousel.locator('.board').evaluateAll((els) => els.slice(0, 3).map((b) => { const r = b.getBoundingClientRect(); return [...b.querySelectorAll('.board__cell')].every((c) => { const q = c.getBoundingClientRect(); return q.bottom <= r.bottom + 1 && q.top >= r.top - 1 }) }))
+  check(boards.every(Boolean), 'los huecos de las prendas caben enteros en el tablero (sin recortar los zapatos)')
   await shot(p3, '12-sugerencias')
 
   await slides.first().getByRole('button', { name: 'Descartar' }).click()
@@ -478,14 +497,39 @@ try {
   await p3.getByRole('button', { name: 'Crea el tuyo' }).click()
   await p3.getByRole('button', { name: 'Guardar outfit' }).waitFor()
   check(await p3.getByRole('button', { name: 'Guardar outfit' }).isDisabled(), 'crea el tuyo: hace falta elegir al menos dos prendas')
-  await p3.getByRole('button', { name: 'Jersey, Verde' }).click()
+  check((await p3.getByRole('button', { name: 'Jersey, Verde' }).count()) === 2, 'el jersey se puede elegir como parte de arriba o como chaqueta')
+  await p3.getByRole('group', { name: 'Parte de arriba' }).getByRole('button', { name: 'Jersey, Verde' }).click()
   await p3.getByRole('button', { name: 'Pantalones, Gris' }).click()
   await p3.getByRole('button', { name: 'Zapatos, Rojo' }).click()
-  await p3.getByText('El verde y el rojo compiten entre sí').waitFor()
-  check(true, 'avisa cuando dos colores intensos no combinan')
   await p3.getByRole('button', { name: 'Zapatos, Marrón' }).click()
-  await p3.getByText('Combina bien').waitFor()
-  check(await p3.getByRole('button', { name: 'Zapatos, Marrón' }).getAttribute('aria-pressed') === 'true' && (await p3.getByRole('button', { name: 'Zapatos, Rojo' }).getAttribute('aria-pressed')) === 'false', 'una sola prenda por hueco')
+  // las dos prendas de zapatos van volando a la vez: se espera a que aterrice la última (marrón)
+  await p3.waitForFunction(() => document.querySelector('[aria-label="Zapatos, Marrón"]')?.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('.build__board .board__cell img').length === 3)
+  check(
+    (await p3.getByRole('button', { name: 'Zapatos, Marrón' }).getAttribute('aria-pressed')) === 'true' &&
+      (await p3.getByRole('button', { name: 'Zapatos, Rojo' }).getAttribute('aria-pressed')) === 'false' &&
+      (await p3.getByRole('group', { name: 'Parte de arriba' }).getByRole('button', { name: 'Jersey, Verde' }).getAttribute('aria-pressed')) === 'true',
+    'una sola prenda por hueco, sin perder las elegidas al pulsar rápido',
+  )
+  check((await p3.getByText(/compiten|Combina bien|no es de|Elige al menos/).count()) === 0, 'no comenta el outfit que se está montando')
+  // Filtro de prendas debajo de Guardar outfit
+  const pickFilters = p3.locator('.build__filters')
+  await pickFilters.getByRole('button', { name: /^Filtrar/ }).click()
+  await pickFilters.getByRole('button', { name: 'Azul', exact: true }).click()
+  check(
+    (await p3.getByRole('button', { name: 'Pantalones, Azul' }).count()) === 1 && (await p3.getByRole('button', { name: 'Pantalones, Gris' }).count()) === 0,
+    'el filtro de prendas deja ver solo las del color elegido',
+  )
+  await pickFilters.getByRole('button', { name: 'Limpiar' }).click()
+  check((await p3.getByRole('button', { name: 'Pantalones, Gris' }).count()) === 1, 'Limpiar vuelve a mostrar todas las prendas')
+  await pickFilters.getByRole('button', { name: /^Filtrar/ }).click()
+  // Categoría y temporada del outfit, en la caja junto al tablero
+  const side = p3.locator('.build__side')
+  await side.getByRole('button', { name: 'Business', exact: true }).click()
+  await side.getByRole('button', { name: 'Invierno', exact: true }).click()
+  check((await side.getByRole('button', { name: 'Invierno', exact: true }).getAttribute('aria-pressed')) === 'true', 'se eligen categoría y temporada del outfit')
+  const boardBox = await p3.locator('.build__board .board').boundingBox()
+  const sideBox = await side.boundingBox()
+  check(Math.abs(boardBox.y - sideBox.y) <= 1 && Math.abs(boardBox.y + boardBox.height - (sideBox.y + sideBox.height)) <= 1, 'la caja ocupa todo el alto del tablero')
   const preview = await p3.locator('.build__preview').boundingBox()
   await p3.getByRole('button', { name: 'Abrigo, Beige' }).click()
   const previewAfter = await p3.locator('.build__preview').boundingBox()
@@ -505,7 +549,7 @@ try {
   await nameBox.fill('Lunes')
   await nameBox.press('Enter')
   await p3.getByRole('button', { name: 'Cena', exact: true }).click()
-  await p3.waitForFunction(() => document.querySelector('.review__bar h1')?.textContent === 'Lunes')
+  await p3.waitForFunction(() => document.querySelector('.detail__name')?.textContent === 'Lunes')
   const dinnerOn = await p3
     .waitForFunction(() => [...document.querySelectorAll('.tag')].find((b) => b.textContent === 'Cena')?.getAttribute('aria-pressed') === 'true', null, { timeout: 5000 })
     .then(() => true, () => false)
@@ -515,11 +559,17 @@ try {
     db.close()
     return all.find((o) => o.name === 'Lunes')
   })
-  check(dinnerOn && storedOutfit?.occasion === 'dinner', `nombre y categoría del outfit se guardan (${JSON.stringify(storedOutfit && { name: storedOutfit.name, occasion: storedOutfit.occasion })})`)
+  check(
+    dinnerOn && storedOutfit?.occasion === 'dinner' && storedOutfit?.season === 'winter',
+    `nombre, categoría y temporada del outfit se guardan (${JSON.stringify(storedOutfit && { name: storedOutfit.name, occasion: storedOutfit.occasion, season: storedOutfit.season })})`,
+  )
+  await p3.getByRole('group', { name: 'Temporada' }).getByRole('button', { name: 'Verano', exact: true }).click()
+  await p3.waitForFunction(() => [...document.querySelectorAll('.tag')].find((b) => b.textContent === 'Verano')?.getAttribute('aria-pressed') === 'true', null, { timeout: 5000 })
+  check(true, 'la temporada se puede cambiar en la ficha del outfit')
   await shot(p3, '15-outfit')
   await p3.getByRole('link', { name: '‹ Guardados' }).click()
   await savedList.waitFor()
-  check((await savedList.textContent()).includes('Lunes'), 'la lista muestra el nombre')
+  check((await savedList.textContent()).includes('Lunes') && (await savedList.textContent()).includes('Cena · Verano'), 'la lista muestra el nombre, la categoría y la temporada')
   await savedList.getByRole('link').first().click()
   await p3.getByRole('button', { name: 'Borrar outfit' }).click()
   await savedList.waitFor()

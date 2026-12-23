@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { listGarments } from '../../db/garments'
 import { deleteOutfit, getOutfit, listOutfits, updateOutfit } from '../../db/outfits'
-import { CATEGORIES, labelOf, OCCASIONS, type Garment, type Occasion } from '../../domain/garment'
+import { CATEGORIES, labelOf, OCCASIONS, SEASONS, type Garment, type Occasion, type Season } from '../../domain/garment'
 import { bySlotOrder, type Outfit } from '../../domain/outfit'
 import { href, navigate } from '../../routes'
 import { useLiveQuery } from '../../ui/hooks'
@@ -10,6 +10,8 @@ import { toggleSingle } from '../../ui/tags'
 import { OutfitBoard } from '../outfits/OutfitBoard'
 
 const shortDate = (ms: number) => new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
+/** "Cena · Invierno", o vacío si no tiene ninguna. */
+const tagsOf = (o: Outfit) => [o.occasion && labelOf(OCCASIONS, o.occasion), o.season && labelOf(SEASONS, o.season)].filter(Boolean).join(' · ')
 const garmentsOf = (o: Outfit, byId: Map<string, Garment>) => bySlotOrder(o.garmentIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])))
 
 export function SavedOutfitsPage({ params }: { params: string[] }) {
@@ -20,7 +22,7 @@ export function SavedOutfitsPage({ params }: { params: string[] }) {
 function OutfitList() {
   return (
     <section>
-      <h1 className="page-title">Outfits guardados</h1>
+      <h1 className="visually-hidden">Outfits guardados</h1>
       <OutfitGrid />
     </section>
   )
@@ -54,8 +56,8 @@ function OutfitGrid() {
               <a className="outfit-card" href={href('guardados', o.id)}>
                 <OutfitBoard garments={garmentsOf(o, byId)} label={o.name || `Outfit del ${shortDate(o.createdAt)}`} />
                 <span className="outfit-card__meta">
-                  <span className="label">{o.name || shortDate(o.createdAt)}</span>
-                  {o.occasion && <span className="label outfit-card__occasion">{labelOf(OCCASIONS, o.occasion)}</span>}
+                  <span className="outfit-card__name">{o.name || shortDate(o.createdAt)}</span>
+                  {tagsOf(o) && <span className="label outfit-card__occasion">{tagsOf(o)}</span>}
                 </span>
               </a>
             </li>
@@ -114,12 +116,10 @@ function Detail({ outfit, byId }: { outfit: Outfit; byId: Map<string, Garment> }
 
   return (
     <article className="outfit-detail">
-      <div className="review__bar">
+      <div className="layer-bar">
         <a className="label back" href={href('guardados')}>
           ‹ Guardados
         </a>
-        <h1 className="label">{outfit.name || 'Outfit'}</h1>
-        <span aria-hidden="true" />
       </div>
       {items.length > 0 ? (
         <OutfitBoard garments={items} label={outfit.name || 'Outfit'} />
@@ -128,6 +128,7 @@ function Detail({ outfit, byId }: { outfit: Outfit; byId: Map<string, Garment> }
       )}
 
       <div className="detail__body">
+        <h1 className="detail__name">{outfit.name || 'Outfit'}</h1>
         <label className="field">
           <span className="label">Nombre</span>
           <input
@@ -146,6 +147,12 @@ function Detail({ outfit, byId }: { outfit: Outfit; byId: Map<string, Garment> }
           options={OCCASIONS}
           selected={outfit.occasion ? [outfit.occasion] : []}
           onToggle={(o) => void run(() => updateOutfit(outfit.id, { occasion: toggleSingle<Occasion>(outfit.occasion ?? null, o as Occasion) ?? undefined }))}
+        />
+        <TagGroup
+          legend="Temporada"
+          options={SEASONS}
+          selected={outfit.season ? [outfit.season] : []}
+          onToggle={(s) => void run(() => updateOutfit(outfit.id, { season: toggleSingle<Season>(outfit.season ?? null, s as Season) ?? undefined }))}
         />
         <ul className="detail__tags" aria-label="Prendas">
           {items.map((g) => (

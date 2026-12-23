@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Category, ColorId, Garment, Occasion, Season } from './garment'
-import { bySlotOrder, checkOutfit, currentSeason, missingSlots, outfitKey, slotOf, suggestOutfits } from './outfit'
+import { assignSlots, bySlotOrder, checkOutfit, currentSeason, missingSlots, outfitKey, slotOf, slotsOf, suggestOutfits } from './outfit'
 
 let n = 0
 function g(category: Category, colors: ColorId[], occasions: Occasion[] = [], seasons: Season[] = [], id = `g${++n}`): Garment {
@@ -16,12 +16,32 @@ describe('huecos y temporada', () => {
     expect(slotOf('coat')).toBe('coat')
   })
 
+  it('el jersey puede ir arriba o como capa encima (hueco de chaqueta)', () => {
+    expect(slotsOf('sweater')).toEqual(['top', 'jacket'])
+    const sweater = g('sweater', ['grey'])
+    const shirt = g('shirt', ['white'])
+    // solo: va arriba
+    expect([...assignSlots([sweater, g('trousers', ['blue'])])!.entries()].find(([, x]) => x === sweater)![0]).toBe('top')
+    // con camisa: la camisa arriba y el jersey encima
+    const placed = assignSlots([sweater, shirt])!
+    expect(placed.get('top')).toBe(shirt)
+    expect(placed.get('jacket')).toBe(sweater)
+    // con chaqueta y camisa ya no cabe
+    expect(assignSlots([sweater, shirt, g('jacket', ['black'])])).toBeNull()
+  })
+
   it('temporada en España según el mes', () => {
     expect(currentSeason(new Date(2026, 11, 22))).toBe('winter')
     expect(currentSeason(new Date(2027, 1, 28))).toBe('winter')
     expect(currentSeason(new Date(2027, 3, 1))).toBe('spring')
     expect(currentSeason(new Date(2027, 6, 1))).toBe('summer')
     expect(currentSeason(new Date(2027, 9, 1))).toBe('autumn')
+  })
+
+  it('ordena de fuera hacia dentro, con el jersey encima de la camisa', () => {
+    const shirt = g('shirt', ['white'])
+    const sweater = g('sweater', ['grey'])
+    expect(bySlotOrder([shirt, g('shoes', ['black']), sweater]).map((x) => x.category)).toEqual(['sweater', 'shirt', 'shoes'])
   })
 
   it('ordena de fuera hacia dentro', () => {
@@ -72,19 +92,24 @@ describe('checkOutfit: color', () => {
     expect(checkOutfit([g('sweater', ['beige']), g('trousers', ['brown']), g('shoes', ['brown'])]).reason).toBe('Tono sobre tono')
   })
 
+  it('jersey sobre camisa combina; dos jerséis a la vez no', () => {
+    expect(checkOutfit([g('sweater', ['grey']), g('shirt', ['white']), g('trousers', ['blue']), g('shoes', ['black'])]).problems).toEqual([])
+    expect(checkOutfit([g('sweater', ['grey']), g('sweater', ['beige']), g('trousers', ['blue'])]).problems).toEqual(['Dos jerséis a la vez sobran'])
+  })
+
   it('dos prendas para el mismo hueco no', () => {
     expect(checkOutfit([g('tshirt', ['white']), g('shirt', ['white'])]).problems).toContain('Hay dos prendas para el mismo hueco')
   })
 })
 
 describe('checkOutfit: categoría y temporada', () => {
-  it('las prendas etiquetadas deben compartir categoría; las que no tienen etiqueta sirven para todo', () => {
+  it('calcula la categoría común (las prendas sin etiqueta sirven para todo) y no avisa si no hay ninguna', () => {
     const ok = checkOutfit([g('shirt', ['white'], ['business', 'casual']), g('trousers', ['grey'], ['business']), g('shoes', ['black'])])
     expect(ok.problems).toEqual([])
     expect(ok.occasions).toEqual(['business'])
-    expect(checkOutfit([g('shirt', ['white'], ['dinner']), g('trousers', ['grey'], ['business'])]).problems).toEqual([
-      'Estas prendas no comparten categoría (Casual, Cena o Business)',
-    ])
+    const mixed = checkOutfit([g('shirt', ['white'], ['dinner']), g('trousers', ['grey'], ['business'])])
+    expect(mixed.problems).toEqual([])
+    expect(mixed.occasions).toEqual([])
   })
 
   it('con una categoría elegida, dice qué prenda no encaja con artículo y verbo correctos', () => {
@@ -126,6 +151,21 @@ describe('suggestOutfits', () => {
   it('respeta la temporada (no saca la camiseta de verano en invierno)', () => {
     const ids = suggestOutfits(wardrobe, { season: 'winter' }).flatMap((o) => o.garments.map((x) => x.id))
     expect(ids).not.toContain('camiseta-amarilla')
+  })
+
+  it('sin categoría elegida, no mezcla prendas que no comparten ninguna', () => {
+    const s = suggestOutfits([g('shirt', ['white'], ['dinner']), g('trousers', ['grey'], ['business']), g('shoes', ['black'])])
+    expect(s).toEqual([])
+  })
+
+  it('puede proponer un jersey encima de una camisa', () => {
+    const s = suggestOutfits(
+      [g('shirt', ['white'], [], [], 'camisa'), g('sweater', ['grey'], [], [], 'jersey-gris'), g('trousers', ['blue'], [], [], 'vaquero'), g('shoes', ['brown'], [], [], 'mocasin')],
+      { occasion: 'business' },
+    )
+    const layered = s.find((o) => o.garments.some((x) => x.id === 'camisa') && o.garments.some((x) => x.id === 'jersey-gris'))
+    expect(layered).toBeDefined()
+    for (const o of s) expect(new Set(o.garments.map((x) => x.id)).size).toBe(o.garments.length)
   })
 
   it('respeta la categoría elegida', () => {

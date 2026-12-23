@@ -70,18 +70,17 @@ function Detail({ garment }: { garment: Garment }) {
 
   return (
     <article>
-      <div className="review__bar">
+      <div className="layer-bar">
         <a className="label back" href={href('armario')}>
           ‹ Armario
         </a>
-        <h1 className="label">{typeLabel}</h1>
-        <span aria-hidden="true" />
       </div>
       <div className="detail__photo">
         <GarmentImage garment={garment} alt={typeLabel} />
       </div>
 
       <div className="detail__body">
+        <h1 className="detail__name">{typeLabel}</h1>
         {editing ? (
           <>
             <TagEditor value={editing} onChange={setEditing} />
@@ -97,25 +96,47 @@ function Detail({ garment }: { garment: Garment }) {
           </>
         ) : (
           <>
-            <ul className="detail__tags" aria-label="Etiquetas">
-              <li className="chip label">{typeLabel}</li>
-              {garment.occasions.map((o) => (
-                <li key={o} className="chip label">
-                  {labelOf(OCCASIONS, o)}
-                </li>
-              ))}
-              {garment.colors.map((c) => (
-                <li key={c} className="chip label">
-                  <span className="swatch" data-color={c} aria-hidden="true" />
-                  {labelOf(COLORS, c)}
-                </li>
-              ))}
-              {garment.seasons.map((s) => (
-                <li key={s} className="chip label">
-                  {labelOf(SEASONS, s)}
-                </li>
-              ))}
-            </ul>
+            <dl className="facts" aria-label="Etiquetas">
+              <div>
+                <dt className="label">Color</dt>
+                <dd>
+                  {garment.colors.map((c) => (
+                    <span key={c} className="chip label">
+                      <span className="swatch" data-color={c} aria-hidden="true" />
+                      {labelOf(COLORS, c)}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+              <div>
+                <dt className="label">Categoría</dt>
+                <dd>
+                  {garment.occasions.length ? (
+                    garment.occasions.map((o) => (
+                      <span key={o} className="chip label">
+                        {labelOf(OCCASIONS, o)}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="facts__none">Sin categoría</span>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="label">Temporada</dt>
+                <dd>
+                  {garment.seasons.length ? (
+                    garment.seasons.map((s) => (
+                      <span key={s} className="chip label">
+                        {labelOf(SEASONS, s)}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="facts__none">Todo el año</span>
+                  )}
+                </dd>
+              </div>
+            </dl>
             <p className="label">
               Subida el <time dateTime={new Date(garment.createdAt).toISOString()}>{new Date(garment.createdAt).toLocaleDateString('es-ES')}</time>
             </p>

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>ArmarIA · propuesta de diseño</title>
+    <link rel="stylesheet" href="diseno.css" />
+  </head>
+  <body>
+    <div class="desk">
+      <aside class="notes">
+        <h1>ArmarIA, más viva</h1>
+        <p>La misma app en blanco y negro, con esquinas rectas y Archivo. Lo que cambia es cómo se mueve. Prueba las tres pestañas.</p>
+        <ol>
+          <li><b>Armario con índice y densidad</b><span>Sin cabecera grande: la rejilla empieza arriba. Tipos de prenda como índice con contador, filtros con Limpiar y rejilla a 2, 3 o 4 columnas. Las prendas se recolocan con animación al filtrar.</span></li>
+          <li><b>Procesando de verdad</b><span>Pulsa + y elige de la galería: la foto se ve en gris con una línea que la recorre y después aparece el recorte.</span></li>
+          <li><b>Guardar tiene destino</b><span>En Sugerencias, al guardar, el outfit vuela hasta la pestaña Guardados y su contador sube.</span></li>
+          <li><b>Crea el tuyo</b><span>La prenda salta desde la miniatura hasta su hueco y el veredicto cambia al momento.</span></li>
+          <li><b>Temporada y filtros en Crea el tuyo</b><span>La temporada del outfit se elige en el hueco libre junto al tablero. Debajo de Guardar outfit, un filtro para ver solo la ropa que te interesa.</span></li>
+        </ol>
+        <small>Prototipo estático con tus fotos de prueba recortadas por el pipeline de la app. Las etiquetas, los outfits y las sugerencias son de ejemplo. No toca la app ni sus datos.</small>
+      </aside>
+
+      <div class="phone" id="phone">
+        <header class="topbar">
+          <span class="wordmark" aria-label="ArmarIA">ARMARIA</span>
+          <button type="button" class="label">Ajustes</button>
+        </header>
+
+        <div class="screens">
+          <!-- ============ Armario ============ -->
+          <section class="screen" id="screen-armario" data-title="Armario" aria-labelledby="t-armario">
+            <h1 class="visually-hidden" id="t-armario">Armario, <span id="garment-count">0</span> prendas</h1>
+            <div class="toolbar">
+              <div class="index" id="index" role="group" aria-label="Tipo de prenda">
+                <span class="index__line" id="index-line" aria-hidden="true"></span>
+              </div>
+              <div class="tools">
+                <span class="tools__left"><button type="button" class="label" id="filter-toggle" aria-expanded="false" aria-controls="filter-panel">Filtrar</button><button type="button" class="label clear" id="clear-filters" hidden>Limpiar</button></span>
+                <div class="density" role="group" aria-label="Columnas">
+                  <button type="button" data-cols="2" aria-label="2 columnas"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="0" y="0" width="7" height="16" /><rect x="9" y="0" width="7" height="16" /></svg></button>
+                  <button type="button" data-cols="3" aria-label="3 columnas"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="0" y="0" width="4" height="16" /><rect x="6" y="0" width="4" height="16" /><rect x="12" y="0" width="4" height="16" /></svg></button>
+                  <button type="button" data-cols="4" aria-label="4 columnas"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="0" y="0" width="2.5" height="16" /><rect x="4.5" y="0" width="2.5" height="16" /><rect x="9" y="0" width="2.5" height="16" /><rect x="13.5" y="0" width="2.5" height="16" /></svg></button>
+                </div>
+              </div>
+              <div id="filter-panel" hidden>
+                <div class="color-row" id="occasion-row" role="group" aria-label="Categoría"></div>
+                <div class="color-row" id="color-row" role="group" aria-label="Color"></div>
+              </div>
+            </div>
+            <ul class="grid" id="grid" aria-label="Prendas"></ul>
+          </section>
+
+          <!-- ============ Construye tu outfit ============ -->
+          <section class="screen" id="screen-outfit" data-title="Construye tu outfit" aria-labelledby="t-outfit" hidden>
+            <h1 class="visually-hidden" id="t-outfit">Construye tu outfit</h1>
+            <div class="segmented" role="group" aria-label="Modo" id="mode">
+              <span class="slider" aria-hidden="true"></span>
+              <button type="button" class="label" data-mode="suggest" aria-pressed="true">Sugerencias</button>
+              <button type="button" class="label" data-mode="build" aria-pressed="false">Crea el tuyo</button>
+            </div>
+            <div id="suggest-view">
+              <div class="filter-line">
+                <span class="tools__left"><button type="button" class="label" id="builder-filter-toggle" aria-expanded="false" aria-controls="builder-filters">Filtrar</button><button type="button" class="label clear" id="builder-clear" hidden>Limpiar</button></span>
+                <span class="chips" id="builder-chips"></span>
+              </div>
+              <div id="builder-filters" hidden>
+                <div class="color-row" id="b-occasion-row" role="group" aria-label="Categoría" style="padding-top: 12px"></div>
+                <div class="color-row" id="b-season-row" role="group" aria-label="Temporada"></div>
+              </div>
+              <ul class="carousel" id="carousel" aria-label="Sugerencias"></ul>
+              <div class="progress" aria-hidden="true">
+                <span class="progress__track"><span class="progress__fill" id="progress-fill"></span></span>
+                <span class="label" id="progress-text"></span>
+              </div>
+            </div>
+            <div id="build-view" hidden>
+              <div class="build" id="build"></div>
+            </div>
+          </section>
+
+          <!-- ============ Outfits guardados ============ -->
+          <section class="screen" id="screen-guardados" data-title="Outfits guardados" aria-labelledby="t-guardados" hidden>
+            <h1 class="visually-hidden" id="t-guardados">Outfits guardados, <span id="saved-count">0</span></h1>
+            <ul class="outfits" id="outfits" aria-label="Outfits"></ul>
+          </section>
+        </div>
+
+        <nav class="tabbar" aria-label="Principal" id="tabs" style="--n: 3">
+          <span class="slider" aria-hidden="true"></span>
+          <ul>
+            <li><a href="#armario" class="label" data-route="armario">Armario</a></li>
+            <li><a href="#outfit" class="label" data-route="outfit">Construye tu outfit</a></li>
+            <li><a href="#guardados" class="label" data-route="guardados">Guardados <span class="tab__count" id="tab-count"></span></a></li>
+          </ul>
+        </nav>
+
+        <!-- Ficha -->
+        <div class="layer" id="detail" role="dialog" aria-modal="true" aria-label="Prenda" hidden></div>
+        <div class="layer" id="outfit-detail" role="dialog" aria-modal="true" aria-label="Outfit" hidden></div>
+
+        <!-- Hoja inferior -->
+        <div class="sheet-wrap" id="sheet" hidden>
+          <div class="scrim" data-close></div>
+          <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" id="sheet-body"></div>
+        </div>
+
+        <div class="toast" id="toast" role="status" hidden></div>
+
+        <div class="splash" id="splash" role="status" aria-label="Cargando ArmarIA">
+          <div class="splash__sky" aria-hidden="true"></div>
+          <p class="splash__mark" aria-hidden="true">ARMARIA</p>
+          <span class="splash__bar" aria-hidden="true"></span>
+        </div>
+      </div>
+    </div>
+    <script src="diseno.js"></script>
+  </body>
+</html>

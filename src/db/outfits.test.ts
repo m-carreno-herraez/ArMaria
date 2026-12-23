@@ -43,6 +43,16 @@ describe('outfits repo', () => {
     expect(await getOutfit(o.id)).toBeUndefined()
   })
 
+  it('guarda y cambia la temporada del outfit', async () => {
+    const [a, b] = await Promise.all([garment('tshirt'), garment('trousers')])
+    const o = await saveOutfit({ garmentIds: [a.id, b.id], occasion: 'dinner', season: 'winter' })
+    expect(o).toMatchObject({ occasion: 'dinner', season: 'winter' })
+    expect((await updateOutfit(o.id, { season: 'summer' })).season).toBe('summer')
+    const cleared = await updateOutfit(o.id, { season: undefined })
+    expect('season' in cleared).toBe(false)
+    expect(cleared.occasion).toBe('dinner')
+  })
+
   it('al borrar una prenda, desaparece de los outfits', async () => {
     const [a, b, c] = await Promise.all([garment('tshirt'), garment('trousers'), garment('shoes')])
     const o = await saveOutfit({ garmentIds: [a.id, b.id, c.id] })

@@ -3,7 +3,7 @@ import { getDB } from '../db/schema'
 
 /** Tiempo mínimo que se ve la pantalla de carga. */
 export const SPLASH_MIN_MS = 1600
-const FADE_MS = 500
+const FADE_MS = 900 // el telón que sube (ver .splash.is-leaving)
 
 /**
  * Pantalla de carga con fondo de nubes. Se quita cuando pasa el tiempo mínimo, la fuente está lista

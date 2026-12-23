@@ -14,7 +14,7 @@
   --paper: #fff;
   --mute: #6b6b6b;
   --hair: #d9d9d9;
-  --wash: #f2f2f2;
+  --wash: #f0f0ef;
 
   --s1: 4px;
   --s2: 8px;
@@ -25,6 +25,9 @@
 
   --top-h: 52px;
   --tab-h: 56px;
+
+  --out: cubic-bezier(0.2, 0.75, 0, 1);
+  --inout: cubic-bezier(0.65, 0, 0.25, 1);
 
   --font: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
   color-scheme: light;

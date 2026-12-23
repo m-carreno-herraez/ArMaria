@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { saveOutfit } from '../../db/outfits'
 import { labelOf, OCCASIONS, type Garment, type Occasion, type Season } from '../../domain/garment'
 import { bySlotOrder, missingSlots, outfitKey, suggestOutfits, type Outfit, type SlotId, type Suggestion } from '../../domain/outfit'
 import { href } from '../../routes'
+import { bump, flyTo, prefersReducedMotion } from '../../ui/motion'
 import { useStoredState } from '../../ui/stored'
 import { OutfitBoard } from '../outfits/OutfitBoard'
 import { SavedNotice } from './SavedNotice'
@@ -31,14 +32,18 @@ interface Props {
   season: Season | null
 }
 
-const LEAVE_MS = 220
+const LEAVE_MS = 260
 
-/** Carrusel de hasta 15 outfits sugeridos: deslizar, guardar o descartar. */
+/**
+ * Carrusel de hasta 15 outfits sugeridos que ocupa el alto libre: deslizar, guardar o descartar.
+ * Al deslizar, las láminas de los lados se encogen y las prendas se mueven a distinto ritmo (CSS con --d).
+ */
 export function Suggestions({ garments, outfits, occasion, season }: Props) {
   const [discarded, setDiscarded] = useStoredState<string[]>('armaria.outfits.discarded', [], 'local')
-  const [leaving, setLeaving] = useState<string | null>(null)
+  const [leaving, setLeaving] = useState<{ key: string; how: 'save' | 'discard' } | null>(null)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [current, setCurrent] = useState(0)
   const focusAfter = useRef<number | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
 
@@ -46,6 +51,27 @@ export function Suggestions({ garments, outfits, occasion, season }: Props) {
   const options = { occasion, season: season ?? undefined }
   const suggestions = useMemo(() => suggestOutfits(garments, { ...options, exclude }), [garments, occasion, season, exclude]) // eslint-disable-line react-hooks/exhaustive-deps
   const missing = missingSlots(garments, options)
+
+  // Posición de cada lámina respecto a la alineada (-1…1): la usa el CSS para escalar, atenuar y mover las prendas
+  const onScroll = () => {
+    const el = listRef.current
+    if (!el) return
+    const slides = [...el.querySelectorAll<HTMLElement>('.slide')]
+    if (!slides.length) return
+    const pad = parseFloat(getComputedStyle(el).paddingLeft) || 0
+    const step = slides[0].offsetWidth + (parseFloat(getComputedStyle(el).columnGap) || 0)
+    let best = 0
+    slides.forEach((s, i) => {
+      const d = Math.max(-1, Math.min(1, (s.offsetLeft - pad - el.scrollLeft) / step))
+      if (Math.abs(d) < Math.abs((slides[best].offsetLeft - pad - el.scrollLeft) / step)) best = i
+      if (!prefersReducedMotion()) {
+        s.style.setProperty('--d', d.toFixed(3))
+        s.style.setProperty('--ad', Math.abs(d).toFixed(3))
+      }
+    })
+    setCurrent(best)
+  }
+  useLayoutEffect(onScroll, [suggestions])
 
   // Tras guardar o descartar, el foco pasa a la sugerencia que ocupa su sitio
   useEffect(() => {
@@ -56,8 +82,8 @@ export function Suggestions({ garments, outfits, occasion, season }: Props) {
     focusAfter.current = null
   }, [suggestions])
 
-  function leave(s: Suggestion, index: number, then: () => Promise<void> | void) {
-    setLeaving(s.key)
+  function leave(s: Suggestion, index: number, how: 'save' | 'discard', then: () => Promise<void> | void) {
+    setLeaving({ key: s.key, how })
     setError(null)
     window.setTimeout(async () => {
       try {
@@ -71,12 +97,16 @@ export function Suggestions({ garments, outfits, occasion, season }: Props) {
     }, LEAVE_MS)
   }
 
-  const onSave = (s: Suggestion, i: number) =>
-    leave(s, i, async () => {
-      await saveOutfit({ garmentIds: bySlotOrder(s.garments).map((g) => g.id), occasion: occasion ?? undefined })
+  function onSave(s: Suggestion, i: number, board: Element | null) {
+    // El tablero vuela hasta la pestaña Guardados mientras la lámina se va
+    const tab = document.querySelector(`.tabbar a[href="${href('guardados')}"]`)
+    flyTo(board, tab, () => bump(tab))
+    leave(s, i, 'save', async () => {
+      await saveOutfit({ garmentIds: bySlotOrder(s.garments).map((g) => g.id), occasion: occasion ?? undefined, season: season ?? undefined })
       setSaved(true)
     })
-  const onDiscard = (s: Suggestion, i: number) => leave(s, i, () => setDiscarded([...discarded, s.key]))
+  }
+  const onDiscard = (s: Suggestion, i: number) => leave(s, i, 'discard', () => setDiscarded([...discarded, s.key]))
 
   if (missing.length) {
     return (
@@ -107,25 +137,35 @@ export function Suggestions({ garments, outfits, occasion, season }: Props) {
           )}
         </div>
       ) : (
-        <ul className="carousel" aria-label="Sugerencias" ref={listRef}>
-          {suggestions.map((s, i) => (
-            <li key={s.key} className={`slide${leaving === s.key ? ' slide--leaving' : ''}`} aria-label={`Sugerencia ${i + 1} de ${suggestions.length}`}>
-              <OutfitBoard garments={s.garments} />
-              <p className="slide__reason">{s.reason}</p>
-              <div className="slide__actions">
-                <span className="label slide__count">
-                  {i + 1} / {suggestions.length}
-                </span>
-                <button type="button" className="btn label" disabled={!!leaving} onClick={() => onDiscard(s, i)}>
-                  Descartar
-                </button>
-                <button type="button" className="btn btn--solid label" disabled={!!leaving} onClick={() => onSave(s, i)}>
-                  Guardar
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="carousel" aria-label="Sugerencias" ref={listRef} onScroll={onScroll}>
+            {suggestions.map((s, i) => (
+              <li
+                key={s.key}
+                className={`slide${leaving?.key === s.key ? ` slide--${leaving.how === 'save' ? 'saving' : 'leaving'}` : ''}`}
+                aria-label={`Sugerencia ${i + 1} de ${suggestions.length}`}
+              >
+                <OutfitBoard garments={s.garments} />
+                <div className="slide__actions">
+                  <button type="button" className="btn label" disabled={!!leaving} onClick={() => onDiscard(s, i)}>
+                    Descartar
+                  </button>
+                  <button type="button" className="btn btn--solid label" disabled={!!leaving} onClick={(e) => onSave(s, i, e.currentTarget.closest('.slide')?.querySelector('.board') ?? null)}>
+                    Guardar
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="progress" aria-hidden="true">
+            <span className="progress__track">
+              <span className="progress__fill" style={{ '--f': (Math.min(current, suggestions.length - 1) + 1) / suggestions.length } as CSSProperties} />
+            </span>
+            <span className="label">
+              {Math.min(current, suggestions.length - 1) + 1} / {suggestions.length}
+            </span>
+          </div>
+        </>
       )}
     </>
   )

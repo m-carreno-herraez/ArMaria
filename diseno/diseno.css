@@ -1,0 +1,1447 @@
+/* Propuesta de diseño de ArmarIA. Archivo independiente: no lo carga la app. */
+
+@font-face {
+  font-family: 'Archivo Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url('fonts/archivo-latin-wdth-normal.woff2') format('woff2-variations');
+}
+
+:root {
+  --ink: #000;
+  --paper: #fff;
+  --mute: #6b6b6b;
+  --hair: #d9d9d9;
+  --wash: #f0f0ef;
+  --stage: #e8e8e6;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+
+  --top-h: 52px;
+  --tab-h: 56px;
+
+  --out: cubic-bezier(0.2, 0.75, 0, 1);
+  --inout: cubic-bezier(0.65, 0, 0.25, 1);
+  --font: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 15px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+fieldset,
+figure {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+img {
+  display: block;
+  max-width: 100%;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.label {
+  font-size: 11px;
+  font-weight: 500;
+  font-stretch: 112%;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.mute {
+  color: var(--mute);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ================= Presentación (escritorio) ================= */
+.desk {
+  min-height: 100dvh;
+}
+.notes {
+  display: none;
+}
+@media (min-width: 960px) {
+  body {
+    background: var(--stage);
+  }
+  .desk {
+    display: grid;
+    grid-template-columns: minmax(0, 440px) 390px;
+    justify-content: center;
+    align-items: center;
+    gap: 96px;
+    padding: 48px;
+  }
+  .notes {
+    display: grid;
+    gap: var(--s5);
+    align-content: center;
+  }
+  .notes h1 {
+    font-size: 44px;
+    font-weight: 250;
+    font-stretch: 75%;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+  .notes p {
+    max-width: 38ch;
+    color: #333;
+  }
+  .notes ol {
+    display: grid;
+    gap: var(--s3);
+    border-top: 1px solid var(--ink);
+    padding-top: var(--s4);
+  }
+  .notes li {
+    display: grid;
+    gap: 2px;
+    max-width: 40ch;
+  }
+  .notes li b {
+    font-weight: 600;
+  }
+  .notes li span {
+    color: #444;
+    font-size: 14px;
+  }
+  .notes small {
+    color: var(--mute);
+    font-size: 12px;
+  }
+}
+
+/* ================= Teléfono ================= */
+.phone {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--paper);
+  isolation: isolate;
+}
+@media (min-width: 960px) {
+  .phone {
+    width: 390px;
+    height: 844px;
+    outline: 1px solid var(--ink);
+    box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.35);
+  }
+}
+
+.topbar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--top-h);
+  padding: 0 var(--s4);
+  background: var(--paper);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.3s ease;
+}
+.phone[data-scrolled] .topbar {
+  border-bottom-color: var(--ink);
+}
+.wordmark {
+  font-size: 14px;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: 0.34em;
+  margin-right: -0.34em;
+}
+.topbar .label {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.screens {
+  position: absolute;
+  inset: var(--top-h) 0 var(--tab-h);
+}
+.screen {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.screen::-webkit-scrollbar {
+  display: none;
+}
+.screen[hidden] {
+  display: none;
+}
+.screen.is-entering {
+  animation: screen-in 0.5s var(--out) both;
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* ---------- Pestañas con bloque que se desliza ---------- */
+.tabbar {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 20;
+  height: var(--tab-h);
+  background: var(--paper);
+  border-top: 1px solid var(--ink);
+}
+.tabbar ul,
+.segmented {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 3), 1fr);
+  height: 100%;
+}
+.slider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(100% / var(--n, 3));
+  background: var(--ink);
+  transform: translateX(calc(var(--i, 0) * 100%));
+  transition: transform 0.45s var(--out);
+}
+.tabbar li + li,
+.segmented button + button {
+  border-left: 1px solid var(--ink);
+}
+.tabbar a,
+.segmented button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 var(--s2);
+  text-align: center;
+  line-height: 1.25;
+  color: var(--paper);
+  mix-blend-mode: difference; /* el texto se invierte justo donde pasa el bloque negro */
+  text-decoration: none;
+}
+.tab__count {
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+}
+.tab__count.is-bumping {
+  animation: bump 0.6s var(--out);
+}
+@keyframes bump {
+  30% {
+    transform: translateY(-5px) scale(1.25);
+  }
+}
+
+/* ================= Armario ================= */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--paper);
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+.index {
+  position: relative;
+  display: flex;
+  gap: var(--s5);
+  overflow-x: auto;
+  padding: 0 var(--s4);
+  scrollbar-width: none;
+}
+.index::-webkit-scrollbar {
+  display: none;
+}
+.index button {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 3px;
+  min-height: 46px;
+  padding-top: 15px;
+  font-size: 14px;
+  font-stretch: 100%;
+  color: var(--mute);
+  transition:
+    color 0.2s ease,
+    font-stretch 0.35s var(--out);
+}
+.index button sup {
+  font-size: 9px;
+  line-height: 1;
+  margin-top: 1px;
+  font-variant-numeric: tabular-nums;
+}
+.index button[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 600;
+  font-stretch: 112%;
+}
+.index__line {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: 1px;
+  background: var(--ink);
+  transform-origin: left;
+  transition:
+    transform 0.45s var(--out),
+    width 0.45s var(--out);
+  pointer-events: none;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--s4);
+  border-top: 1px solid var(--hair);
+}
+.tools button {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.density {
+  display: inline-flex;
+  gap: 2px;
+}
+.density button {
+  width: 36px;
+  justify-content: center;
+}
+.density svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.35;
+  transition: opacity 0.2s;
+}
+.density button[aria-pressed='true'] svg {
+  opacity: 1;
+}
+
+.color-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 0 var(--s4) var(--s3);
+  scrollbar-width: none;
+}
+.color-row[hidden] {
+  display: none;
+}
+.color-row button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 34px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--ink);
+}
+.color-row button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 1px solid currentColor;
+}
+
+.grid {
+  --cols: 3;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 2px;
+  padding-bottom: var(--s6);
+}
+.cell {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background: var(--wash);
+  overflow: hidden;
+}
+.cell img {
+  position: absolute;
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.14));
+  transition: transform 0.6s var(--out);
+}
+.cell:hover img,
+.cell:focus-visible img {
+  transform: scale(1.05) translateY(-2%);
+}
+.cell:active img {
+  transform: scale(0.97);
+  transition-duration: 0.15s;
+}
+.grid > li {
+  animation: rise 0.7s var(--out) both;
+  animation-delay: calc(var(--k, 0) * 35ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.grid > li.is-leaving {
+  animation: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.25s ease;
+  opacity: 0;
+  transform: scale(0.92);
+}
+
+/* Celda para añadir: primera de la rejilla, borde discontinuo */
+.cell--add {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--s2);
+  background: var(--paper);
+  border: 1px dashed var(--ink);
+}
+.cell--add svg {
+  width: 28px;
+  height: 28px;
+  transition: transform 0.5s var(--out);
+}
+.cell--add:hover svg {
+  transform: rotate(90deg);
+}
+.grid[style*='--cols: 4'] .cell--add .label {
+  display: none;
+}
+
+/* Procesando: la foto en gris y una línea que la recorre mientras se quita el fondo */
+.cell--processing {
+  background: #cfcfcf;
+}
+.cell--processing img {
+  filter: grayscale(1) contrast(0.8);
+  opacity: 0.55;
+}
+.cell--processing::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.6);
+  animation: scan 1.6s var(--inout) infinite alternate;
+  z-index: 1;
+}
+@keyframes scan {
+  from {
+    top: 8%;
+  }
+  to {
+    top: 92%;
+  }
+}
+.cell__tag {
+  position: absolute;
+  left: 50%;
+  bottom: var(--s2);
+  translate: -50% 0;
+  z-index: 2;
+  padding: 4px 6px;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  white-space: nowrap;
+}
+.cell--done img {
+  animation: reveal 0.9s var(--out) both;
+}
+@keyframes reveal {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(6%);
+  }
+}
+
+.empty {
+  padding: var(--s6) var(--s4);
+  color: var(--mute);
+  text-align: center;
+  grid-column: 1 / -1;
+}
+
+/* ================= Construye tu outfit ================= */
+.segmented {
+  --n: 2;
+  isolation: isolate;
+  height: 44px;
+  margin: 0 var(--s4);
+  border: 1px solid var(--ink);
+}
+.filter-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--s4);
+  padding: 0 var(--s4);
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+.filter-line button {
+  min-height: 46px;
+}
+.chips {
+  display: flex;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--ink);
+}
+
+/* Carrusel: scroll nativo; el resto lo pinta la posición de cada lámina */
+.carousel {
+  display: flex;
+  gap: var(--s3);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 var(--s4);
+  padding: var(--s5) var(--s4) var(--s3);
+  scrollbar-width: none;
+}
+.carousel::-webkit-scrollbar {
+  display: none;
+}
+.slide {
+  --d: 0; /* distancia a la lámina alineada, de -1 a 1 (la pone el script al deslizar) */
+  --ad: 0; /* la misma distancia, sin signo */
+  flex: 0 0 82%;
+  scroll-snap-align: start;
+  display: grid;
+  gap: var(--s3);
+  align-content: start;
+  transform: scale(calc(1 - 0.06 * var(--ad)));
+  transform-origin: left center;
+  opacity: calc(1 - 0.45 * var(--ad));
+  transition:
+    flex-basis 0.4s var(--inout),
+    margin 0.4s var(--inout);
+}
+.slide.is-gone {
+  flex-basis: 0;
+  margin-right: calc(-1 * var(--s3));
+  overflow: hidden;
+}
+.slide.is-discarding .board {
+  transition:
+    transform 0.35s var(--inout),
+    opacity 0.3s ease;
+  transform: translateY(40px) rotate(-3deg);
+  opacity: 0;
+}
+.slide__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2);
+}
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 0 var(--s4) var(--s6);
+}
+.progress__track {
+  position: relative;
+  flex: 1;
+  height: 1px;
+  background: var(--hair);
+}
+.progress__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: var(--ink);
+  transform-origin: left;
+  transform: scaleX(var(--f, 0));
+  transition: transform 0.3s var(--out);
+}
+.progress .label {
+  font-variant-numeric: tabular-nums;
+  min-width: 4.5em;
+  text-align: right;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 48px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  position: relative;
+  overflow: hidden;
+  transition: color 0.3s var(--out);
+}
+/* Relleno que sube desde abajo al pulsar o pasar el ratón */
+.btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform: translateY(101%);
+  transition: transform 0.35s var(--out);
+  z-index: -1;
+}
+.btn {
+  z-index: 0;
+}
+.btn:hover:not(:disabled)::before {
+  transform: none;
+}
+.btn:hover:not(:disabled) {
+  color: var(--paper);
+}
+.btn--solid {
+  background: var(--ink);
+  color: var(--paper);
+}
+.btn--solid::before {
+  background: var(--paper);
+}
+.btn--solid:hover:not(:disabled) {
+  color: var(--ink);
+}
+.btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.btn--block {
+  width: 100%;
+}
+
+/* ---------- Flat lay ---------- */
+.board {
+  position: relative;
+  display: grid;
+  aspect-ratio: 4 / 5;
+  background: var(--wash);
+  overflow: hidden;
+  gap: 0;
+  padding: 4%;
+}
+.board--plain {
+  grid-template: 'top bottom' minmax(0, 2fr) 'shoes shoes' minmax(0, 0.7fr) / minmax(0, 1fr) minmax(0, 1fr);
+}
+.board--outer {
+  grid-template: 'outer top' minmax(0, 1fr) 'outer bottom' minmax(0, 1fr) 'shoes shoes' minmax(0, 0.7fr) / minmax(0, 1fr) minmax(0, 1fr);
+}
+.board--full {
+  grid-template: 'coat top' minmax(0, 1fr) 'jacket bottom' minmax(0, 1fr) 'shoes shoes' minmax(0, 0.7fr) / minmax(0, 1fr) minmax(0, 1fr);
+}
+.board__cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+}
+.board__cell img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 9px rgba(0, 0, 0, 0.16));
+  transform: translateX(calc(var(--d, 0) * var(--px, 0) * 1px));
+}
+/* Cada hueco se mueve a su ritmo al deslizar: el conjunto gana profundidad */
+.board__cell[data-slot='coat'],
+.board__cell[data-slot='jacket'] {
+  --px: -28;
+}
+.board__cell[data-slot='top'] {
+  --px: 22;
+}
+.board__cell[data-slot='bottom'] {
+  --px: 40;
+}
+.board__cell[data-slot='shoes'] {
+  --px: 60;
+}
+.board.is-arriving .board__cell {
+  animation: land 0.8s var(--out) both;
+}
+.board.is-arriving .board__cell:nth-child(2) {
+  animation-delay: 60ms;
+}
+.board.is-arriving .board__cell:nth-child(3) {
+  animation-delay: 120ms;
+}
+.board.is-arriving .board__cell:nth-child(4) {
+  animation-delay: 180ms;
+}
+.board.is-arriving .board__cell:nth-child(5) {
+  animation-delay: 240ms;
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(1.04);
+  }
+}
+.board__empty {
+  position: absolute;
+  inset: 6px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed rgba(0, 0, 0, 0.28);
+  color: var(--mute);
+  text-align: center;
+  padding: 4px;
+  transition: opacity 0.2s;
+}
+.board__cell.is-target .board__empty {
+  border-color: var(--ink);
+  border-style: solid;
+}
+
+/* Copia que vuela (guardar, elegir prenda) */
+.flyer {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  transform-origin: top left;
+  will-change: transform, opacity;
+}
+.flyer img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* ---------- Crea el tuyo ---------- */
+.build {
+  display: grid;
+  gap: var(--s5);
+  padding: 0 0 var(--s6);
+}
+.build__preview {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 44% minmax(0, 1fr);
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  background: var(--paper);
+  border-bottom: 1px solid var(--ink);
+}
+.build__side {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--s3);
+  min-width: 0;
+}
+@keyframes swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.build__preview .board__empty {
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+.picker {
+  display: grid;
+  gap: var(--s2);
+  padding: 0 var(--s4);
+}
+.picker legend {
+  float: left;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: var(--s2);
+}
+.picker__row {
+  clear: both;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin: 0 calc(-1 * var(--s4));
+  padding: 0 var(--s4) 2px;
+  scrollbar-width: none;
+}
+.picker__row::-webkit-scrollbar {
+  display: none;
+}
+.thumb {
+  position: relative;
+  flex: none;
+  width: 92px;
+  aspect-ratio: 3 / 4;
+  background: var(--wash);
+  border: 1px solid transparent;
+  transition: border-color 0.2s;
+}
+.thumb img {
+  position: absolute;
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.14));
+  transition:
+    transform 0.4s var(--out),
+    opacity 0.2s;
+}
+.thumb[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.thumb[aria-pressed='true'] img {
+  opacity: 0.35;
+  transform: scale(0.9);
+}
+.thumb[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  background: var(--ink);
+}
+
+/* ================= Outfits guardados ================= */
+.outfits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s5) var(--s3);
+  padding: 0 var(--s4) var(--s6);
+}
+.outfits > li {
+  animation: rise 0.7s var(--out) both;
+  animation-delay: calc(var(--k, 0) * 60ms);
+}
+.outfit-card {
+  display: grid;
+  gap: var(--s2);
+  width: 100%;
+  text-align: left;
+}
+.outfit-card .board {
+  transition: transform 0.6s var(--out);
+}
+.outfit-card:hover .board {
+  transform: scale(0.985);
+}
+.outfit-card__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s2);
+}
+.outfit-card__name {
+  font-size: 15px;
+  font-weight: 400;
+}
+.outfits > li.is-new {
+  animation: drop-in 0.8s var(--out) both;
+}
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-24px) scale(0.96);
+  }
+}
+
+/* ================= Capas: ficha y hoja ================= */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow-y: auto;
+  background: var(--paper);
+  scrollbar-width: none;
+}
+.layer[hidden],
+.sheet-wrap[hidden] {
+  display: none;
+}
+.layer__bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: var(--top-h);
+  padding: 0 var(--s4);
+  background: var(--paper);
+  border-bottom: 1px solid var(--ink);
+}
+.layer__bar > :first-child {
+  justify-self: start;
+  min-height: 44px;
+}
+.detail__photo {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  background: var(--wash);
+}
+.detail__photo img {
+  position: absolute;
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.16));
+}
+.detail__body {
+  display: grid;
+  gap: var(--s5);
+  padding: var(--s5) var(--s4) var(--s6);
+}
+.detail__name {
+  font-size: 40px;
+  font-weight: 250;
+  font-stretch: 75%;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+.facts {
+  display: grid;
+  border-top: 1px solid var(--ink);
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: center;
+  min-height: 48px;
+  border-bottom: 1px solid var(--hair);
+  gap: var(--s3);
+}
+.facts dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.detail__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2);
+}
+
+.sheet-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  animation: fade 0.3s ease both;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.sheet {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s4);
+  background: var(--paper);
+  border-top: 1px solid var(--ink);
+  animation: sheet-up 0.45s var(--out) both;
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+.sheet__title {
+  padding: var(--s1) 0 var(--s2);
+}
+
+.toast {
+  position: absolute;
+  left: var(--s4);
+  right: var(--s4);
+  bottom: calc(var(--tab-h) + var(--s3));
+  z-index: 50;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 var(--s4);
+  background: var(--ink);
+  color: var(--paper);
+  animation: toast 0.45s var(--out) both;
+}
+.toast[hidden] {
+  display: none;
+}
+.toast button {
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@keyframes toast {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+
+/* ================= Pantalla de carga ================= */
+.splash {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #bdbdbd;
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 0.9s var(--inout);
+}
+.splash.is-leaving {
+  clip-path: inset(0 0 100% 0); /* telón que sube y descubre la app */
+}
+.splash[hidden] {
+  display: none;
+}
+.splash__sky {
+  position: absolute;
+  inset: -12%;
+  background: #bdbdbd url('../src/assets/clouds.png') center / cover no-repeat;
+  animation: drift 26s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  from {
+    transform: scale(1.05) translate3d(-3%, -2%, 0);
+  }
+  to {
+    transform: scale(1.22) translate3d(3%, 3%, 0);
+  }
+}
+.splash__mark {
+  position: relative;
+  font-size: 40px;
+  font-weight: 200;
+  font-stretch: 125%;
+  letter-spacing: 0.34em;
+  margin-right: -0.34em;
+  animation: open-mark 1.6s var(--out) both;
+}
+@keyframes open-mark {
+  from {
+    font-stretch: 62%;
+    letter-spacing: -0.02em;
+    font-weight: 700;
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+.splash__bar {
+  position: absolute;
+  left: var(--s5);
+  right: var(--s5);
+  bottom: var(--s6);
+  height: 1px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.splash__bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform-origin: left;
+  animation: load 1.6s var(--inout) forwards;
+}
+@keyframes load {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Transición entre rejilla y ficha */
+::view-transition-group(*) {
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.2, 0.75, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .board__cell img {
+    transform: none;
+  }
+}
+
+/* ---------- Ajustes tras revisar las capturas ---------- */
+/* El bloque de modo necesita fondo propio para que el texto invertido se vea */
+.segmented {
+  background: var(--paper);
+}
+/* Las prendas del tablero se ajustan a su hueco, sea cual sea su tamaño */
+.board__cell img {
+  position: absolute;
+  inset: 0;
+}
+.index {
+  scroll-padding-inline: var(--s4);
+}
+.build__preview .board__empty {
+  font-stretch: 75%;
+  letter-spacing: 0.02em;
+}
+/* Sugerencias: lámina más estrecha para que los botones queden a la vista sin bajar */
+.slide {
+  flex-basis: 72%;
+}
+.carousel {
+  padding-top: var(--s4);
+}
+
+/* ---------- Sin cabecera grande (petición: quitaba espacio) ---------- */
+.topbar {
+  border-bottom-color: var(--ink);
+}
+.toolbar {
+  border-top: 0;
+}
+#screen-outfit .segmented {
+  margin-top: var(--s4);
+}
+.outfits {
+  padding-top: var(--s4);
+}
+
+/* Filtrar y Limpiar, juntos a la izquierda */
+.tools__left {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s5);
+}
+.clear {
+  color: var(--mute);
+  animation: fade 0.3s ease both;
+}
+.clear:hover {
+  color: var(--ink);
+}
+.clear[hidden] {
+  display: none;
+}
+
+/* Filas de la ficha: las etiquetas tienen aire dentro de las líneas aunque bajen de renglón */
+.facts > div {
+  align-items: start;
+  padding: var(--s3) 0;
+}
+.facts dt {
+  line-height: 28px; /* alto de una etiqueta: el rótulo queda alineado con la primera fila */
+}
+.facts dd {
+  min-height: 28px;
+  align-items: center;
+}
+
+/* ---------- Detalles ---------- */
+/* El último tipo del índice no queda pegado al borde (el padding derecho no cuenta en un scroll horizontal) */
+.index::after {
+  content: '';
+  flex: 0 0 1px;
+}
+/* La barra de la ficha solo lleva el botón de volver: el nombre ya va grande debajo */
+.layer__bar {
+  display: flex;
+}
+.back {
+  white-space: nowrap;
+}
+/* Sin cabecera queda sitio: la lámina vuelve a ser más ancha */
+.slide {
+  flex-basis: 80%;
+}
+/* Tarjetas pequeñas de Guardados: nombre arriba y ocasión debajo, sin apretarse */
+.outfits > li .outfit-card__meta {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.outfit-card__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+/* Temporada en el hueco libre junto al tablero */
+.build__side {
+  grid-template-rows: 1fr auto auto;
+}
+
+/* Filtro de prendas de Crea el tuyo, debajo de Guardar outfit */
+.build__filters {
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+.build__filters .tools {
+  border-top: 0;
+}
+.build__filters [hidden] {
+  display: none;
+}
+.build__filters #bf-panel {
+  padding-top: var(--s1);
+}
+.picker__row.is-in .thumb {
+  animation: rise 0.5s var(--out) both;
+}
+.picker__none {
+  clear: both;
+  padding: var(--s2) 0;
+}
+.build {
+  gap: 0;
+}
+.build > .picker {
+  padding-top: var(--s5);
+}
+.build > .picker:last-child {
+  padding-bottom: var(--s6);
+}
+
+/* Sugerencias: la línea de filtro ya no es la primera cosa de la pantalla */
+#suggest-view .filter-line {
+  margin-top: var(--s4);
+}
+
+/* La columna nunca crece con las filas que se desplazan (los colores no caben a lo ancho) */
+.build {
+  grid-template-columns: minmax(0, 1fr);
+}
+.build > * {
+  min-width: 0;
+}
+
+/* ---------- Caja de etiquetas junto al tablero: categoría y temporada ---------- */
+.build__side {
+  grid-template-rows: none;
+  grid-auto-rows: auto;
+  align-content: end;
+  gap: 6px;
+}
+.tagbox {
+  margin: 0;
+}
+.tagbox__row {
+  display: grid;
+  gap: 4px;
+}
+.tagbox__row--3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.tagbox__row--2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.tagbox button {
+  min-height: 32px;
+  padding: 0 2px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  transition:
+    background 0.25s var(--out),
+    color 0.25s var(--out);
+}
+.tagbox button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.build__side .btn {
+  min-height: 44px;
+}
+
+/* Prendas más grandes en el tablero: menos margen alrededor de cada una */
+.board {
+  padding: 1.5%;
+}
+.board__cell img {
+  transform: translateX(calc(var(--d, 0) * var(--px, 0) * 1px)) scale(1.14);
+}
+.tagbox button {
+  letter-spacing: 0.02em;
+}
+
+/* Columna de la derecha: los tres bloques reparten toda la altura del tablero, con aire entre ellos */
+.build__side {
+  align-content: space-between;
+  gap: 0;
+}
+.tagbox button {
+  min-height: 34px;
+}
+.tagbox__row {
+  gap: 6px;
+}
+.build__side .btn {
+  min-height: 46px;
+}
+
+/* Los huecos rayados crecen igual que las prendas: casi llenan su celda, con un respiro entre ellos */
+.board {
+  gap: 4px;
+}
+.board__empty {
+  inset: 0;
+}
+.board {
+  gap: 8px;
+}
+
+/* Sugerencias ocupa toda la altura libre: el tablero se estira y los botones quedan abajo */
+#screen-outfit {
+  display: flex;
+  flex-direction: column;
+}
+#screen-outfit > * {
+  flex: none;
+}
+#screen-outfit > #suggest-view:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#suggest-view .carousel {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: var(--s4);
+}
+.slide {
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-content: stretch;
+}
+.slide .board {
+  aspect-ratio: auto;
+  height: 100%;
+  min-height: 0;
+}
+#suggest-view .progress {
+  padding-bottom: var(--s4);
+}
+
+/* En las láminas (tablero alto) las prendas se apilan a todo el ancho: se ven grandes y sin huecos muertos */
+.slide {
+  flex-basis: 84%;
+}
+.slide .board--plain {
+  grid-template: 'top' minmax(0, 1.25fr) 'bottom' minmax(0, 1.25fr) 'shoes' minmax(0, 0.7fr) / minmax(0, 1fr);
+}
+.slide .board--outer {
+  grid-template: 'outer top' minmax(0, 1fr) 'outer bottom' minmax(0, 1fr) 'shoes shoes' minmax(0, 0.55fr) / minmax(0, 1fr) minmax(0, 1fr);
+}
+
+/* Una pantalla oculta no se ve nunca, aunque otra regla le dé display */
+.screen[hidden] {
+  display: none !important;
+}

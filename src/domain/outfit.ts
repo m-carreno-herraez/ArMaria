@@ -1,19 +1,23 @@
 import { COLORS, labelOf, OCCASIONS, type Category, type ColorId, type Garment, type Occasion, type Season } from './garment'
 
-/** Outfit guardado: referencias a prendas del armario, con nombre y categoría opcionales. */
+/** Outfit guardado: referencias a prendas del armario, con nombre, categoría y temporada opcionales. */
 export interface Outfit {
   id: string
   /** Puede estar vacío. */
   name: string
   garmentIds: string[]
   occasion?: Occasion
+  season?: Season
   createdAt: number
 }
 
-/** Huecos de un outfit, en el orden en que se visten de fuera hacia dentro. Todos opcionales. */
+/**
+ * Huecos de un outfit, en el orden en que se visten de fuera hacia dentro. Todos opcionales.
+ * El jersey sirve de parte de arriba o de capa encima (hueco de chaqueta), p. ej. sobre una camisa.
+ */
 export const SLOTS = [
   { id: 'coat', label: 'Abrigo', categories: ['coat'] },
-  { id: 'jacket', label: 'Chaqueta', categories: ['jacket'] },
+  { id: 'jacket', label: 'Chaqueta', categories: ['jacket', 'sweater'] },
   { id: 'top', label: 'Parte de arriba', categories: ['tshirt', 'shirt', 'sweater'] },
   { id: 'bottom', label: 'Pantalón', categories: ['trousers'] },
   { id: 'shoes', label: 'Zapatos', categories: ['shoes'] },
@@ -21,10 +25,33 @@ export const SLOTS = [
 
 export type SlotId = (typeof SLOTS)[number]['id']
 
-export function slotOf(category: Category): SlotId {
+/** Huecos que puede ocupar un tipo, por preferencia (el jersey: primero arriba, si no, como capa). */
+export function slotsOf(category: Category): SlotId[] {
+  if (category === 'sweater') return ['top', 'jacket']
   const slot = SLOTS.find((s) => (s.categories as readonly Category[]).includes(category))
   if (!slot) throw new Error(`Tipo sin hueco: ${category}`)
-  return slot.id
+  return [slot.id]
+}
+
+/** Hueco principal de un tipo. */
+export function slotOf(category: Category): SlotId {
+  return slotsOf(category)[0]
+}
+
+/**
+ * Coloca cada prenda en un hueco: primero las que solo tienen uno y después las que tienen varios (jersey),
+ * en el primero libre. Devuelve null si alguna no cabe (p. ej. dos pantalones).
+ */
+export function assignSlots(garments: readonly Garment[]): Map<SlotId, Garment> | null {
+  const placed = new Map<SlotId, Garment>()
+  const fixed = garments.filter((g) => slotsOf(g.category).length === 1)
+  const flexible = garments.filter((g) => slotsOf(g.category).length > 1)
+  for (const g of [...fixed, ...flexible]) {
+    const slot = slotsOf(g.category).find((s) => !placed.has(s))
+    if (!slot) return null
+    placed.set(slot, g)
+  }
+  return placed
 }
 
 /** Huecos imprescindibles para sugerir un outfit completo. */
@@ -99,17 +126,17 @@ export function checkOutfit(garments: readonly Garment[], { occasion = null, sea
   let score = 0
 
   // Huecos repetidos (p. ej. dos pantalones)
-  const slots = garments.map((g) => slotOf(g.category))
-  if (new Set(slots).size !== slots.length) problems.push('Hay dos prendas para el mismo hueco')
+  const placed = assignSlots(garments)
+  if (!placed) problems.push('Hay dos prendas para el mismo hueco')
+  if (garments.filter((g) => g.category === 'sweater').length > 1) problems.push('Dos jerséis a la vez sobran')
 
-  // Categoría (Casual, Cena, Business): las prendas etiquetadas deben compartir al menos una
+  // Categoría (Casual, Cena, Business). Las que comparten todas las prendas etiquetadas; si no comparten
+  // ninguna no se avisa (las sugerencias, sin categoría elegida, sí lo exigen).
   let occasions: Occasion[] = OCCASIONS.map((o) => o.id)
   for (const g of garments) if (g.occasions.length) occasions = occasions.filter((o) => g.occasions.includes(o))
   if (occasion) {
     const off = garments.filter((g) => g.occasions.length && !g.occasions.includes(occasion))
     for (const g of off) problems.push(`${NOT_IS[g.category]} de ${labelOf(OCCASIONS, occasion)}`)
-  } else if (occasions.length === 0) {
-    problems.push('Estas prendas no comparten categoría (Casual, Cena o Business)')
   }
 
   // Temporada
@@ -158,7 +185,7 @@ export function checkOutfit(garments: readonly Garment[], { occasion = null, sea
     score += 2
     reason = `Total look en ${colorName(accents[0])}`
   }
-  const has = (slot: SlotId) => slots.includes(slot)
+  const has = (slot: SlotId) => !!placed?.has(slot)
   if ((occasion === 'business' || (!occasion && occasions.includes('business') && occasions.length === 1)) && has('jacket')) score += 1
   if ((season === 'winter' || season === 'autumn') && has('coat')) score += 1
   if (occasion && garments.every((g) => g.occasions.includes(occasion))) score += 1
@@ -212,7 +239,7 @@ function eligible(garments: readonly Garment[], { occasion, season }: SuggestOpt
 /** Huecos imprescindibles para los que no hay ninguna prenda que sirva. */
 export function missingSlots(garments: readonly Garment[], options: SuggestOptions = {}): SlotId[] {
   const pool = eligible(garments, options)
-  return REQUIRED_SLOTS.filter((slot) => !pool.some((g) => slotOf(g.category) === slot))
+  return REQUIRED_SLOTS.filter((slot) => !pool.some((g) => slotsOf(g.category).includes(slot)))
 }
 
 /**
@@ -224,15 +251,20 @@ export function missingSlots(garments: readonly Garment[], options: SuggestOptio
 export function suggestOutfits(garments: readonly Garment[], options: SuggestOptions = {}): Suggestion[] {
   const { occasion = null, season, exclude = new Set(), limit = 15, seed = 1, maxRepeats = 3 } = options
   const pool = eligible(garments, options)
-  const bySlot = (slot: SlotId) => pool.filter((g) => slotOf(g.category) === slot)
+  const bySlot = (slot: SlotId) => pool.filter((g) => slotsOf(g.category).includes(slot))
   const [tops, bottoms, shoes, jackets, coats] = (['top', 'bottom', 'shoes', 'jacket', 'coat'] as const).map(bySlot)
   const rand = random(seed)
-  const check = (gs: Garment[]) => checkOutfit(gs, { occasion, season })
+  // Sin categoría elegida, las prendas de una sugerencia tienen que compartir alguna
+  const check = (gs: Garment[]) => {
+    const c = checkOutfit(gs, { occasion, season })
+    return !occasion && c.occasions.length === 0 ? { ...c, problems: [...c.problems, 'sin categoría común'] } : c
+  }
 
   /** La capa (de `layers`) que más sube la puntuación sin romper nada, o null. */
   const bestLayer = (base: Garment[], baseScore: number, layers: Garment[]) => {
     let best: { outfit: Garment[]; check: OutfitCheck } | null = null
     for (const layer of layers) {
+      if (base.includes(layer)) continue // el mismo jersey no puede ir arriba y encima
       const outfit = [layer, ...base]
       const c = check(outfit)
       if (!c.problems.length && c.score > (best?.check.score ?? baseScore)) best = { outfit, check: c }
@@ -285,6 +317,8 @@ export function suggestOutfits(garments: readonly Garment[], options: SuggestOpt
 
 /** Ordena las prendas de un outfit por hueco (abrigo, chaqueta, arriba, pantalón, zapatos). */
 export function bySlotOrder(garments: readonly Garment[]): Garment[] {
+  const placed = assignSlots(garments)
+  if (placed) return SLOTS.flatMap((s) => (placed.has(s.id) ? [placed.get(s.id)!] : []))
   const order = SLOTS.map((s) => s.id)
   return [...garments].sort((a, b) => order.indexOf(slotOf(a.category)) - order.indexOf(slotOf(b.category)))
 }
